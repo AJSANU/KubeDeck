@@ -1,5 +1,7 @@
 # KubeDeck
 
+[☕ Buy Me a Coffee](https://buymeacoffee.com/kubedeck)
+
 A local Kubernetes workspace for Biometrics on-call. Connect OKE and OMK contexts, inspect pods, compare deployments, trace service traffic and check GPU capacity from the desktop app or a local browser window.
 
 [![Download the latest KubeDeck DMG for macOS](docs/download-macos.svg)](https://github.com/AJSANU/KubeDeck/releases/latest/download/KubeDeck-macOS-arm64.dmg)

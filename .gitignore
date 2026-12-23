@@ -56,6 +56,7 @@ playwright-report/
 **/*.k8s
 **/*.yaml
 **/*.yml
+!/.github/FUNDING.yml
 **/*.kubeconf
 **/*kube_config*
 **/cluster-config*

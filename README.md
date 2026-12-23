@@ -6,7 +6,7 @@ A local Kubernetes workspace for Biometrics on-call. Connect OKE and OMK context
 
 [![Download the latest KubeDeck DMG for macOS](docs/download-macos.svg)](https://github.com/AJSANU/KubeDeck/releases/latest/download/KubeDeck-macOS-arm64.dmg)
 
-**Apple silicon · macOS 14 or later** · [Installation](#install-the-desktop-app) · [SHA-256 checksum](https://github.com/AJSANU/KubeDeck/releases/latest/download/KubeDeck-macOS-arm64.dmg.sha256) · [Release notes](https://github.com/AJSANU/KubeDeck/releases/latest)
+**Apple silicon · macOS 14 or later** · [Installation](#install-the-desktop-app) · [SHA-256 checksum](https://github.com/AJSANU/KubeDeck/releases/latest/download/KubeDeck-macOS-arm64.dmg.sha256) · [Release notes](https://github.com/AJSANU/KubeDeck/releases/latest) · [Contribute](#contributing)
 
 ## Install the desktop app
 
@@ -290,6 +290,12 @@ The default build is ad hoc signed for local testing. For distribution outside y
 
 3. On GitHub, choose **Releases → Draft a new release**. Use a version tag matching the package version at the exact commit used for the build. List the required macOS version and processor.
 4. Attach `KubeDeck-macOS-arm64.dmg` and `KubeDeck-macOS-arm64.dmg.sha256`. Publish as the latest stable release, then test the README download and checksum links in a signed-out browser.
+
+## Contributing
+
+Found a bug or have an idea? [Search or open an issue](https://github.com/AJSANU/KubeDeck/issues). Documentation fixes, tests and code changes are welcome.
+
+Follow the [contribution guide](CONTRIBUTING.md) to fork KubeDeck, run the sample cluster, test your changes and open a pull request against `main`. Use only synthetic data in examples and screenshots. Keep local configs, credentials and real cluster logs out of GitHub.
 
 ## Development and verification
 

@@ -2,20 +2,44 @@
 
 A local Kubernetes workspace for Biometrics on-call. Connect OKE and OMK contexts, inspect pods, compare deployments, trace service traffic and check GPU capacity from the desktop app or a local browser window.
 
-![KubeDeck overview with synthetic workloads, resource charts and the kubectl panel](docs/overview.png)
+[![Download the latest KubeDeck DMG for macOS](docs/download-macos.svg)](https://github.com/AJSANU/KubeDeck/releases/latest/download/KubeDeck-macOS-arm64.dmg)
 
-The screenshot uses the offline sample. The live workspace reads your own contexts and reflects the permissions of your current identity.
+**Apple silicon · macOS 14 or later** · [Installation](#install-the-desktop-app) · [SHA-256 checksum](https://github.com/AJSANU/KubeDeck/releases/latest/download/KubeDeck-macOS-arm64.dmg.sha256) · [Release notes](https://github.com/AJSANU/KubeDeck/releases/latest)
 
 ## Install the desktop app
 
-Look for the macOS disk image and matching checksum under **Assets** on the [Releases page](https://github.com/AJSANU/KubeDeck/releases). If no disk image is available yet, [run from source](#run-from-source-on-macos-or-linux) or [build a local installer](#build-an-installer-for-teammates). The source ZIP contains the project files only.
+1. **Download** the [latest DMG](https://github.com/AJSANU/KubeDeck/releases/latest/download/KubeDeck-macOS-arm64.dmg) and [checksum file](https://github.com/AJSANU/KubeDeck/releases/latest/download/KubeDeck-macOS-arm64.dmg.sha256) into the same folder.
+2. **Verify the download.** If you saved both files in Downloads, open Terminal and run the following commands. Continue only if the result is `KubeDeck-macOS-arm64.dmg: OK`.
 
-KubeDeck for **Apple silicon Macs running macOS 14 or later** includes a standalone Node.js runtime and opens in a native WebKit window. You can explore sample data without any extra tools. For live access each teammate needs their own compatible kubectl, trusted kubeconfig, credential helper, sign-in and network route. Install Helm separately for chart management. The desktop app does not require npm, an external browser or a terminal running in the background.
+   ```sh
+   cd "$HOME/Downloads"
+   shasum -a 256 -c KubeDeck-macOS-arm64.dmg.sha256
+   ```
 
-1. Obtain the approved `KubeDeck-1.0.1-macOS-arm64.dmg` and its companion checksum. From the download folder run `shasum -a 256 -c KubeDeck-1.0.1-macOS-arm64.dmg.sha256`. Compare the checksum with a trusted copy from the distributor.
-2. Open the disk image, drag **KubeDeck** into **Applications**, eject the image and open the app. The local preview uses an ad hoc signature. If macOS blocks a downloaded copy, request a Developer ID signed and notarized build from the distributor.
-3. Select **Explore sample cluster**, or use **Clusters → Add context → Choose file** to select a trusted kubeconfig on this Mac. The picker sends only its local path. Use **Add context** after checking the path.
-4. KubeDeck starts read-only. **Session → Enable Writes** asks before restarting the local service with change controls. Switching modes closes managed forwards, drops temporary context paths and discards unsaved edits. The next regular launch is read-only again. Quit with **⌘ Q** to stop the app and its local service.
+3. **Install** by opening the DMG and dragging **KubeDeck** into **Applications**. Eject the disk image.
+4. **Launch KubeDeck** from Applications. Choose **Explore sample cluster** for an offline tour. The app includes its own runtime, so you can close Terminal.
+
+### If macOS blocks KubeDeck
+
+The current community build is ad hoc signed. Apple has not notarized it. The checksum verifies file integrity, but it cannot establish that the app is safe.
+
+If macOS says it cannot verify the developer, proceed only if you trust the source and your device policy permits it.
+
+1. Try opening **KubeDeck** from Applications once, then dismiss the warning.
+2. Open **System Settings → Privacy & Security** and scroll to **Security**.
+3. Find the message for **KubeDeck**, click **Open Anyway** if available and confirm when prompted. macOS may ask you to authenticate.
+
+**Stop if macOS reports malware, damage or tampering.** Leave Gatekeeper enabled. If your organization manages your Mac and the option is unavailable, contact your administrator. See [Apple’s guidance on opening apps](https://support.apple.com/en-us/102445).
+
+### Connect your first cluster
+
+Install `kubectl` and any credential helper your cluster uses, then sign in locally. Install Helm separately for chart management. Choose **Clusters → Add context → Choose file**, select a trusted kubeconfig, check its local path and click **Add context**. See [Add a kubeconfig and visualize it](#add-a-kubeconfig-and-visualize-it) for the full walkthrough.
+
+KubeDeck starts **read-only**. Switching modes restarts the local service, closes managed forwards, clears temporary context paths and discards unsaved edits. See [Enable writes for one session](#enable-writes-for-one-session). Quit with **⌘ Q** to stop the app and its local service.
+
+![KubeDeck overview with synthetic workloads, resource charts and the kubectl panel](docs/overview.png)
+
+*The screenshot uses the offline sample. Your live workspace reflects the permissions of your current identity.*
 
 The desktop app uses `127.0.0.1:47832`. The browser version uses `127.0.0.1:47831`. Both can run on the same Mac. Finder may have a different environment from your shell. The desktop launcher also searches `/opt/homebrew/bin`, `/usr/local/bin`, `~/.local/bin` and `~/bin`. If a required tool is missing, install it in an accessible tools directory and restart the app. To remove the app, quit it and move KubeDeck from Applications to Trash. Your cluster files remain in place.
 
@@ -251,10 +275,19 @@ The default build is ad hoc signed for local testing. For distribution outside y
 
 ### Publish a desktop release
 
-1. Build from the reviewed commit using a Developer ID Application certificate. Check the app signature and inspect the contents of the disk image.
-2. Submit the signed disk image to Apple's notary service. Wait for acceptance, staple and validate the ticket, then regenerate the SHA-256 checksum. Test the downloaded app on another Apple silicon Mac with Gatekeeper enabled.
-3. On GitHub, choose **Releases → Draft a new release**. Create a tag matching the package version, such as `v1.0.1`, at the exact commit used for the build. Add the supported macOS version and processor to the release notes.
-4. Attach only the final `.dmg` and its matching `.dmg.sha256` file. Check both filenames and publish the release. Share the [latest release](https://github.com/AJSANU/KubeDeck/releases/latest) once it is available.
+1. Build from the reviewed commit. Check the app signature and inspect the disk image. For a Developer ID build, complete notarization and stapling before calculating the checksum. For an ad hoc build, disclose its signing status and any first-launch restrictions in the release notes.
+2. Keep the filenames below consistent across releases so the README button always downloads the latest DMG. Run these commands from the project root after the image is final.
+
+   ```sh
+   version="$(node -p 'require("./package.json").version')"
+   cd release
+   cp "KubeDeck-${version}-macOS-arm64.dmg" KubeDeck-macOS-arm64.dmg
+   shasum -a 256 KubeDeck-macOS-arm64.dmg > KubeDeck-macOS-arm64.dmg.sha256
+   shasum -a 256 -c KubeDeck-macOS-arm64.dmg.sha256
+   ```
+
+3. On GitHub, choose **Releases → Draft a new release**. Use a version tag matching the package version at the exact commit used for the build. List the required macOS version and processor.
+4. Attach `KubeDeck-macOS-arm64.dmg` and `KubeDeck-macOS-arm64.dmg.sha256`. Publish as the latest stable release, then test the README download and checksum links in a signed-out browser.
 
 ## Development and verification
 

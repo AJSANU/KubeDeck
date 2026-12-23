@@ -1,0 +1,23 @@
+KubeDeck for Apple silicon • macOS 14 or later
+
+1. Drag KubeDeck into Applications, then eject the disk image.
+2. Install kubectl for your cluster version. Install Helm if you use charts.
+   Sign in locally using your team's usual tools and connect to the required network.
+3. Launch KubeDeck from Applications. For a tour, select Explore sample cluster.
+   To use a trusted local kubeconfig, open Clusters → Add context → Choose file.
+4. Plum is the default theme. Use Preferences (Command + comma) for appearance.
+
+KubeDeck starts in read-only mode. To enable changes for all contexts, use
+Session → Enable Writes… → Restart With Writes in the macOS menu bar.
+Save edits first. Restarting clears temporary paths and closes managed forwards.
+The app reads local configurations in place. No credentials or cluster files
+are included. Quitting the app stops its own service and managed forwards.
+
+For node access, use Nodes → Connect to see the local SSH mapping template.
+Node service logs require Kubernetes node log query support and permission.
+Use Nodes → Pods → Logs for individual container logs.
+
+Use a build approved for your organization. If macOS blocks the app, ask the
+distributor for a Developer ID signed and notarized build.
+
+License and third-party notices are in KubeDeck.app/Contents/Resources.

@@ -1,0 +1,34 @@
+#!/bin/sh
+set -eu
+SELF="$0"
+while [ -L "$SELF" ]; do
+  LINK=$(readlink "$SELF")
+  case "$LINK" in /*) SELF="$LINK";; *) SELF="$(dirname "$SELF")/$LINK";; esac
+done
+cd "$(dirname "$SELF")"
+if ! node -e 'let [major,minor]=process.versions.node.split(".").map(Number);process.exit(major>20||(major===20&&minor>=19)?0:1)' 2>/dev/null; then
+  for dir in /opt/homebrew/bin /usr/local/bin "$HOME"/.nvm/versions/node/v*/bin; do
+    if "$dir/node" -e 'let [m,n]=process.versions.node.split(".").map(Number);process.exit(m>20||(m===20&&n>=19)?0:1)' 2>/dev/null; then
+      export PATH="$dir:$PATH"
+      break
+    fi
+  done
+fi
+node -e 'let [m,n]=process.versions.node.split(".").map(Number); if(m<20||(m===20&&n<19))process.exit(1)' 2>/dev/null || { echo 'Install Node.js 20.19+ and retry.'; exit 1; }
+case "${1:-connect}" in
+  connect|list) ;;
+  *) echo "Usage: kubedeck connect [--all | --context NAME | --demo] [--config PATH] [--write] [--port 47831] [--no-open] [--no-probe] [--all-contexts]"
+     echo "       kubedeck list [--config PATH]"; exit 0 ;;
+esac
+if [ ! -x node_modules/.bin/vite ] || [ package-lock.json -nt node_modules/.package-lock.json ]; then
+  npm ci --no-audit --no-fund
+fi
+if [ ! -f dist/web/index.html ] || [ ! -f dist/server.mjs ] || [ -n "$(find server src public index.html package-lock.json vite.config.ts -newer dist/server.mjs -print -quit)" ]; then
+  npm run --silent build
+fi
+# Prefer a PATH install. Some desktops ship a compatible standalone Helm.
+if ! command -v helm >/dev/null 2>&1; then
+  HELM_DIR="/Applications/Lens.app/Contents/Resources/$(uname -m)"
+  if [ -x "$HELM_DIR/helm" ]; then export PATH="$PATH:$HELM_DIR"; fi
+fi
+exec node dist/server.mjs "$@"

@@ -1,0 +1,95 @@
+.ns-picker {
+  position: relative;
+  min-width: 0;
+  max-width: min(240px, 54cqw);
+}
+.ns-trigger {
+  font-size: calc(12px * var(--type-scale));
+  padding: 0 9px;
+}
+.ns-trigger span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ns-trigger.filtered,
+.ns-trigger[aria-expanded='true'] {
+  color: var(--accent);
+  background: var(--tint);
+  border-color: color-mix(in srgb, var(--accent) 30%, var(--line));
+}
+.ns-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  z-index: 20;
+  width: min(305px, 100cqw);
+  display: flex;
+  flex-direction: column;
+  max-height: min(372px, 60dvh);
+  border: 1px solid var(--line);
+  background: var(--panel);
+  box-shadow: var(--shadow);
+  border-radius: 10px;
+  font-size: calc(12.5px * var(--type-scale));
+  overflow: hidden;
+}
+.ns-search {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 8px;
+  padding: 11px 13px;
+  color: var(--muted);
+  border-bottom: 1px solid var(--line);
+}
+.ns-search:focus-within {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+.ns-search input,
+.ns-search input:focus-visible {
+  width: 100%;
+  min-width: 0;
+  outline: none;
+  color: var(--text);
+}
+.ns-search input::placeholder {
+  color: var(--muted);
+}
+.ns-list {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 5px;
+}
+.ns-list:empty {
+  padding: 0;
+}
+.ns-list [role='option'] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.ns-list .highlighted,
+.ns-list [role='option']:hover {
+  background: var(--hover);
+}
+.ns-list [aria-selected='true'] {
+  color: var(--accent);
+  font-weight: 600;
+}
+.ns-list [aria-selected='true'].highlighted {
+  background: var(--tint);
+}
+.ns-tip {
+  flex: none;
+  border-top: 1px solid var(--line);
+  background: var(--soft);
+  padding: 9px 13px;
+  color: var(--muted);
+  font-size: calc(11.5px * var(--type-scale));
+}

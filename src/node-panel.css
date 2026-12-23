@@ -1,0 +1,124 @@
+.np-error,
+.np-setup,
+.np-confirm {
+  display: grid;
+  gap: 10px;
+  overflow-wrap: anywhere;
+}
+
+.np-logs > *:not(pre) {
+  flex-shrink: 0;
+}
+.np-logs .rb-output {
+  min-height: 160px;
+}
+.np-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+.np-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 12px;
+}
+.np-list li + li {
+  border-top: 1px solid var(--line);
+}
+.np-pod-main,
+.np-pod-state {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.np-pod-main {
+  flex: 1 1 180px;
+  align-items: flex-start;
+}
+.np-pod-state {
+  align-items: flex-end;
+  max-width: 100%;
+  margin-left: auto;
+}
+.np-pods .rb-count,
+.np-pod-state .rb-badge {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.np-access {
+  gap: 16px;
+}
+.np-target {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 7px 18px;
+  overflow-wrap: anywhere;
+  font-size: 0.96rem;
+}
+.np-target span {
+  color: var(--muted);
+}
+.np-access code {
+  color: var(--text);
+  font-size: var(--code-size);
+}
+.np-command {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border-radius: 8px;
+  padding: 9px 10px 9px 13px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+}
+.np-command code {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.np-command button {
+  flex: none;
+}
+.np-confirm,
+.np-setup {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+  font-size: 0.96rem;
+}
+.np-confirm input {
+  width: 100%;
+  display: block;
+}
+.rb-root .np-confirm input {
+  margin-top: 6px;
+}
+.np-confirm button {
+  justify-self: end;
+}
+.np-access .rb-snippet {
+  max-height: none;
+}
+
+.np-pod-logs {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+.np-pod-logs > .rb-inline {
+  padding: 16px 22px 0;
+}
+.np-pod-logs > .rb-pane {
+  flex: 1;
+  min-height: 340px;
+}
+.np-pod-logs > .rb-inline small {
+  overflow-wrap: anywhere;
+}

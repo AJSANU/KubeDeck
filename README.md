@@ -1,2 +1,279 @@
 # KubeDeck
-for kubernetes visibility 
+
+A local Kubernetes workspace for Biometrics on-call. Connect OKE and OMK contexts, inspect pods, compare deployments, trace service traffic and check GPU capacity from the desktop app or a local browser window.
+
+![KubeDeck overview with synthetic workloads, resource charts and the kubectl panel](docs/overview.png)
+
+The screenshot uses the offline sample. The live workspace reads your own contexts and reflects the permissions of your current identity.
+
+## Install the desktop app
+
+Look for the macOS disk image and matching checksum under **Assets** on the [Releases page](https://github.com/AJSANU/KubeDeck/releases). If no disk image is available yet, [run from source](#run-from-source-on-macos-or-linux) or [build a local installer](#build-an-installer-for-teammates). The source ZIP contains the project files only.
+
+KubeDeck for **Apple silicon Macs running macOS 14 or later** includes a standalone Node.js runtime and opens in a native WebKit window. You can explore sample data without any extra tools. For live access each teammate needs their own compatible kubectl, trusted kubeconfig, credential helper, sign-in and network route. Install Helm separately for chart management. The desktop app does not require npm, an external browser or a terminal running in the background.
+
+1. Obtain the approved `KubeDeck-1.0.1-macOS-arm64.dmg` and its companion checksum. From the download folder run `shasum -a 256 -c KubeDeck-1.0.1-macOS-arm64.dmg.sha256`. Compare the checksum with a trusted copy from the distributor.
+2. Open the disk image, drag **KubeDeck** into **Applications**, eject the image and open the app. The local preview uses an ad hoc signature. If macOS blocks a downloaded copy, request a Developer ID signed and notarized build from the distributor.
+3. Select **Explore sample cluster**, or use **Clusters → Add context → Choose file** to select a trusted kubeconfig on this Mac. The picker sends only its local path. Use **Add context** after checking the path.
+4. KubeDeck starts read-only. **Session → Enable Writes** asks before restarting the local service with change controls. Switching modes closes managed forwards, drops temporary context paths and discards unsaved edits. The next regular launch is read-only again. Quit with **⌘ Q** to stop the app and its local service.
+
+The desktop app uses `127.0.0.1:47832`. The browser version uses `127.0.0.1:47831`. Both can run on the same Mac. Finder may have a different environment from your shell. The desktop launcher also searches `/opt/homebrew/bin`, `/usr/local/bin`, `~/.local/bin` and `~/bin`. If a required tool is missing, install it in an accessible tools directory and restart the app. To remove the app, quit it and move KubeDeck from Applications to Trash. Your cluster files remain in place.
+
+## Appearance
+
+New profiles start in **Plum**, the dark purple theme. Existing profiles keep their saved theme. Open **Preferences → Appearance**, use the palette button in the toolbar or press **⌘ ,** in the Mac app. Choose Lagoon, Ocean, Sand, Midnight, Plum or High contrast. The moon and sun button switches between the most recently selected light and dark palettes. **Follow system** tracks the operating system appearance. Selecting the opposite brightness manually switches off automatic changes.
+
+Choose Inter, System default or Rounded. Adjust the interface from 11 to 17 px and logs and code from 10 to 20 px. Changes preview immediately. Compact tables and reduced motion are available separately. **Reset appearance** restores Plum, Inter at 13 px and 12 px for code, along with the default spacing and motion settings. Each local browser profile and the desktop app keep their own display settings.
+
+![Appearance preferences with theme previews and font controls](docs/appearance.png)
+
+## Run from source on macOS or Linux
+
+### 1. Check your tools
+
+Use macOS or Linux with a POSIX shell, Node.js 20.19 or newer, npm and kubectl. Install Helm 3 or later for the chart and release views. Connections that use an external credential helper also need that helper, an active local session and the usual network access. Private endpoints may require a tunnel.
+
+```sh
+node --version
+npm --version
+kubectl version --client
+helm version --short
+```
+
+On macOS with Homebrew, install any missing tools with `brew install node kubectl helm`. A compatible Helm executable already installed with a desktop client can also be detected on macOS.
+
+### 2. Start the app
+
+In a terminal at the root of this checkout, run one command.
+
+```sh
+./kubedeck connect
+```
+
+On the first run, the launcher installs locked dependencies with `npm ci`, builds the UI and starts the local server. Later launches reuse the build until source files change. The first installation needs access to your npm registry. Open [127.0.0.1:47831](http://127.0.0.1:47831) if the browser does not open automatically. Keep the terminal open. Press **Ctrl+C** to stop the server and its managed forwards.
+
+To use `kubedeck connect` from any directory, add the checkout to the current shell's PATH once.
+
+```sh
+export PATH="$PWD:$PATH"
+kubedeck connect
+```
+
+For a permanent shortcut, add the equivalent export with the absolute checkout path to your shell profile. You can also run `npm run connect` from the project directory. No package publishing or remote account is required.
+
+## Add a kubeconfig and visualize it
+
+1. Store a **trusted** kubeconfig outside this repository, for example `~/.kube/bio-beta`. Leave its CA, credential files and any relative paths together. Restrict the file to your account with `chmod 600 "$HOME/.kube/bio-beta"`.
+2. Check the contexts and network access in a terminal. These commands leave the global current context unchanged.
+
+   ```sh
+   kubectl --kubeconfig "$HOME/.kube/bio-beta" config get-contexts
+   kubectl --kubeconfig "$HOME/.kube/bio-beta" --context YOUR_CONTEXT get --raw=/version
+   ```
+
+3. In **Clusters**, click **Rescan**. For a file outside the default scope, use **Add context**, enter an absolute path or a path beginning with `~/`, and choose **Add context**. The app reads the file on this machine. Only the path is passed to the loopback service. There is no upload form.
+4. Select a region or filter by **OKE**, **OMK** or environment. Click **Connect** or **Open** beside the matching context. Click the row itself to see the source basename, namespace, route, context ID and any connection error. Star a context to pin it.
+5. **Overview** shows pod readiness, deployment status, events and CPU/memory when available. Enable auto refresh and choose **History** on the usage chart to build a local trend for up to an hour. Select a namespace, open **Workloads → Pods**, choose a row, then inspect **Events**, **Logs**, **YAML** or **Describe**. For an OMK context with a configured namespace, KubeDeck starts inside that namespace.
+6. Use **Topology** to follow a Service selector to its pods, **Health signals** for related failures, and **GPU planner** to simulate moving workloads off a node. These are read-only analyses. Trailing or partial data, missing permissions and scheduling constraints can affect conclusions.
+
+**Adding paths permanently.** Paths added in the UI last for this server session. Use a repeated `--config` option for files or folders on subsequent launches. An explicit path can include a context outside Biometrics. The normal search inspects regular files in the top level of `~/.kube` and locations named by `KUBECONFIG`. Caches, backup files and subdirectories are skipped. Names are matched against `bio`, `biometric`, `biometrics` or `abis` in the filename, context or namespace. A file must contain at least one valid context and cluster reference. Multiple contexts in one file are supported.
+
+```sh
+./kubedeck connect --config "$HOME/private/team-cluster" --config "$HOME/private/extra-contexts"
+./kubedeck list
+./kubedeck connect --context YOUR_UNIQUE_CONTEXT_ID
+```
+
+## Connection options
+
+| Command | Behavior |
+| --- | --- |
+| `./kubedeck connect` | Discover the Biometrics workspace. Check API versions in the background, four at a time. |
+| `./kubedeck connect --no-probe` | Start without contacting any clusters until you select one or use Connect all. |
+| `./kubedeck connect --all-contexts` | Show every discovered local context. Automatic checks are off by default in this mode. |
+| `./kubedeck connect --all-contexts --all` | Explicitly check every discovered context. |
+| `./kubedeck connect --port 47834 --no-open` | Use another loopback port without launching a browser. |
+| `./kubedeck connect --demo` | Open a synthetic, read-only cluster. No cluster is contacted on startup. |
+| `./kubedeck connect --write` | Enable permitted change controls and pod commands. Review the safety notes below. |
+
+A green connection means that the API version request succeeded. It does not guarantee access to every resource. Different kubeconfigs can describe the same cluster. Counts on the Clusters page represent contexts.
+
+### Private routes and local sign-in
+
+KubeDeck passes the selected file and context explicitly to kubectl and Helm. It never runs `kubectl config use-context`. Existing loopback listeners are reused. After a failed direct check, an OKE context can use a successful peer's HTTPS loopback endpoint **only** if the validated cluster identifier, region and embedded CA match. The original context and credentials remain in use. Inspect **Verified tunnel** to see the selected peer. Certificate verification stays enabled for these retries.
+
+For automatic SSH startup, use a trusted alias from your SSH configuration and a local JSON file **outside the checkout**, such as `~/.kubedeck/tunnels.json`. Use the unique context ID from `./kubedeck list`. Replace the placeholders with your approved route. The destination host is reachable from the jump host.
+
+```json
+{
+  "YOUR_CONTEXT_ID": {
+    "jump": "my-approved-jump-alias",
+    "host": "cluster-api.internal.example",
+    "port": 6443,
+    "tlsServerName": "cluster-api.internal.example"
+  }
+}
+```
+
+```sh
+export KUBEDECK_TUNNELS="$HOME/.kubedeck/tunnels.json"
+./kubedeck connect
+```
+
+Verify the SSH alias and host key normally before using it. SSH uses batch mode, checks host keys and binds a private loopback port. Managed SSH forwards stop with KubeDeck. Externally opened tunnels remain yours. KubeDeck cannot infer an unavailable jump host, replace an expired interactive sign-in or grant missing permissions.
+
+Kubeconfigs may run credential plugins. A known local session helper is validated automatically. For a different plugin, inspect the entire file and its executable first. Allow only a file you have verified, using its canonical absolute path in `KUBEDECK_TRUSTED_CONFIGS` (colon-separated on macOS/Linux). Avoid blanket trust, disabled TLS checks and untrusted paths.
+
+## On-call workflows
+
+| Goal | Where to go |
+| --- | --- |
+| Trace a failing workload | **Health signals** groups current symptoms and events. Check the suggested evidence and open the affected pod. |
+| Follow multiple replicas | **Logs** → filter pods → select up to six sources → **Start logs**. Filter severity, text and time. Pause or export the visible lines. |
+| Check node removal | **GPU planner** → choose a GPU node → review free devices, pending requests, possible placements, disruption budgets and unknowns. A fit is an estimate, never approval to drain. |
+| Compare a rollout | **Compare clusters** → choose both contexts and namespaces → **Compare**. Inspect image, replica, readiness, service and selector drift. Export a filtered CSV if needed. |
+| Inspect custom kinds | **Custom resources → API explorer** lists resources exposed by the cluster. Select a kind to open its table. |
+| Debug service reachability | Inspect **Network → Services** and **Topology**. Start a loopback port forward from an eligible resource. Stop it under **Network → Port forwards**. |
+| Check access | **Access control → Permissions** runs scoped permission checks. A managed namespace may restrict these checks. |
+| Inspect charts | **Helm** lists releases, history and values. Chart search reads the local Helm repository cache. Configure trusted repositories separately. |
+
+### Filter by namespace
+
+- On **Clusters**, **All namespaces** filters contexts by the namespace configured in each local kubeconfig. This filter needs no cluster query.
+- Inside a cluster, open the namespace filter beside **Refresh**. Type part of a name, use the arrow keys and press **Enter**. Click a namespace label in any resource table to narrow the view directly. **Namespaces → View pods** opens the pods in that namespace.
+- The selection follows you across workloads, metrics, logs, events, Helm and the kubectl panel. Each context remembers its last selection while this tab stays open. Choose **All namespaces** to clear the filter where available. Cluster-wide resources such as nodes keep their full scope.
+- A managed context starts in its configured namespace. When discovery is restricted, type the full name of another namespace you can access and choose **Use**. Kubernetes still enforces your permissions. If you need to update the list, click **Refresh**.
+
+### Pod and workload actions
+
+![Pod actions in a filtered namespace using offline sample data](docs/pod-actions.png)
+
+In **Workloads → Pods**, click the log icon for container logs or **⋯** for the actions menu. The **Actions** column stays visible while you scroll sideways. You can also open a row and choose **Actions** in its details panel.
+
+| Resource | Actions |
+| --- | --- |
+| Pods | View logs, events, description and YAML, copy the name or forward a port. Write mode adds container commands, eviction and deletion. |
+| Deployments | View rollout history or forward a port. Write mode adds scaling, pause, resume, restart, rollback and deletion. |
+| StatefulSets and DaemonSets | View rollout history. Write mode adds restart and rollback. StatefulSets also support scaling. |
+| CronJobs | Suspend or resume future runs in write mode. Running jobs continue during suspension. Missed runs may start when resumed. |
+| Nodes | Inspect conditions and capacity. Write mode adds cordon, uncordon and drain. |
+
+### Enable writes for one session
+
+**Mac app**
+
+1. Save any edits and note your temporary context paths and managed port forwards. Switching modes restarts the local service, clears those paths and stops those forwards.
+2. Click the KubeDeck window. Move the pointer to the top edge of the screen if the macOS menu bar is hidden. Choose **Session → Enable Writes…** next to the KubeDeck menu.
+3. Review the warning and click **Restart With Writes**. Check for **Changes enabled** at the bottom left. This applies to every connected context. Kubernetes still enforces your existing permissions. The offline sample remains read-only.
+4. To switch back, choose **Session → Return to Read-Only Mode… → Restart Read-Only** or quit and reopen KubeDeck.
+
+**Browser**
+
+The native Session menu appears only in the desktop app. Stop the browser server with **Ctrl+C**, then start it from the checkout with the following command.
+
+```sh
+./kubedeck connect --write
+```
+
+Open the target again, check its context and namespace, then type the exact resource name to confirm a change. A row shortcut reloads the object first and blocks the operation if its identity changed. Return to read-only mode by restarting with `./kubedeck connect`.
+
+**Evict pod** checks disruption budgets and includes the selected pod’s UID. If Kubernetes rejects the eviction, KubeDeck shows the error and stops. Direct **Delete** bypasses disruption budgets. A controller may replace a removed pod, while an unmanaged pod may be lost. To restart a deployment’s replicas in sequence, use **Restart rollout** on that deployment and review its update strategy.
+
+### Connect to a node or view its logs
+
+Open **Nodes** and use the terminal or log icon on a row. The **⋯** menu and details panel offer the same views.
+
+- **Pods** lists pods assigned to this node in the selected namespace. Search the list or choose **Logs** beside a pod to inspect its containers, follow current output or check the previous instance. Use **← Scheduled pods** to return.
+- **Node logs** reads up to 100, 250, 500 or 1,000 lines from kubelet, containerd, kube-proxy or CRI-O. You can refresh, filter locally and copy matching lines. These are node-wide logs across namespaces. The service must run on the node, the kubelet must support [system log queries](https://kubernetes.io/docs/concepts/cluster-administration/system-logs/), and your identity needs the relevant node proxy access. Some clusters return a directory listing or deny access. KubeDeck will offer the scheduled pod logs instead. Avoid granting broad node proxy permissions just to enable this view.
+- **Connect** uses an existing, trusted SSH host alias. There is no automatic SSH login. The read-only view lets you copy a mapped command. Opening Terminal from KubeDeck on macOS requires write mode, an explicit confirmation and an unchanged node UID and alias. Terminal handles host verification and authentication. Closing KubeDeck does not close an external Terminal session.
+
+To configure SSH, verify your approved host alias and known host key in your regular SSH setup. Use `StrictHostKeyChecking yes` for the alias. Choose **Nodes → Connect → Copy SSH mapping** to get the current context ID and node name. Replace the example alias below and **merge** the entry into `~/.kubedeck/nodes.json`. Create its parent folder with `mkdir -p "$HOME/.kubedeck"` if necessary.
+
+```json
+{
+  "YOUR_CONTEXT_ID": {
+    "YOUR_NODE_NAME": "my-approved-node-alias"
+  }
+}
+```
+
+Keep the file outside the checkout, owned by your user, and set `chmod 600 "$HOME/.kubedeck/nodes.json"`. Use a regular file without symlinks. Each alias must match the intended node. Never put passwords, keys or tokens here. You can provide a different absolute path using `KUBEDECK_NODE_SSH` in the launching process. Click **Retry** to reload the mapping. For managed clusters without node access, use pod logs within your authorized namespace.
+
+![Sample node service logs displayed in the Plum theme](docs/node-logs.png)
+
+### kubectl reference and keyboard shortcuts
+
+The **kubectl** button in the upper right toggles the right-hand reference panel. Search commands, enter a resource name, then copy or run a command. **Run** uses the selected cluster. Commands copied to an external terminal use that terminal's context, so verify the target there first.
+
+| Shortcut | Action |
+| --- | --- |
+| **⌘ K** or **Ctrl K** | Search views, local contexts and recently loaded resources |
+| **⌘ J** or **Ctrl J** | Open the read-only command console |
+| **/** | Focus search inside a resource table |
+| **Esc** | Close the active dialog or inspector |
+| **↑ / ↓** | Recall console commands within the current panel session |
+
+The console supports a bounded set of `get`, `describe`, `logs`, `top`, `auth can-i` and `rollout history` commands. Use the inspector's **Exec** tab in write mode for individual container commands. The console does not open a host shell.
+
+## Safety and data handling
+
+- The app listens on `127.0.0.1` only. API requests require the expected host, origin and a per-launch session token. Static files are served from a restricted build directory. Runtime assets, icons and fonts are local.
+- The app reads kubeconfigs in place. Their contents, private keys and authentication tokens are never sent to a hosted service by KubeDeck. kubectl, Helm, SSH and trusted authentication helpers communicate with the configured endpoints as needed. The server does not record cluster dumps, logs or console history on disk. The browser reuses redacted list and usage results for up to seven seconds between views. A manual refresh bypasses this cache.
+- Default mode blocks cluster mutations and pod exec. Local-only port forwards, authorization checks and supported server dry runs are available as permitted by the cluster. A port forward gives local processes access to its target until stopped.
+- In write mode, check the context, namespace and exact resource name before confirming. Supported changes include scaling, rollout restart and rollback, cordon, uncordon, drain, deletion, restricted single-resource YAML changes, Helm release changes and individual pod commands. Editing hides unsafe or redacted objects. Server dry runs still send the proposed workload manifest to the selected API.
+- Secret and ConfigMap payloads, literal environment values and common credential fields are masked. Logs and arbitrary custom resources can still contain sensitive material. Review any exports before sharing. Local storage is used for display preferences and pinned context IDs. SSH alias mappings stay in a separate local file.
+- Keep all kubeconfigs outside the project. Ignore rules cover local references, OKE and OMK filenames, standard kubeconfig patterns, credential files, tunnels and generated artifacts. Run `npm run privacy` to check the working tree. Ignoring a filename does not remove files that were previously tracked or forcibly added.
+
+## Troubleshooting
+
+| Symptom | Next check |
+| --- | --- |
+| Context missing | Check `kubectl --kubeconfig PATH config get-contexts`. Try **Add context** for names outside the default filter. A file with no contexts needs a corrected export. |
+| Local authentication failed | Renew the session for the profile used by that kubeconfig, then click **Retry**. Never paste tokens into the UI. |
+| Refused connection or timeout | Confirm the intended API is still active, connect to the required network and check the local tunnel mapping. |
+| TLS verification error | Confirm the server, trusted CA and tunnel destination. Obtain a current kubeconfig if needed. |
+| Nodes, metrics or events are missing | Check resource permissions, namespace scope and metrics API availability. The app keeps accessible views usable. |
+| Helm search is empty | Check `helm repo list` and refresh your trusted local repository index if appropriate. |
+| Port already used | Stop the previous server or set a different `--port`. Refresh the browser after restarting the server. |
+
+## Build an installer for teammates
+
+Build on an Apple silicon Mac with the developer command line tools, Node.js, npm, git and a graphical session. Offline verification uses loopback port 47833. Both the installed app and the browser app can stay open.
+
+```sh
+npm ci
+npm run package:mac
+```
+
+The build checks TypeScript and privacy rules, verifies a pinned Node.js 24 archive, compiles the native window and icon, bundles the service and selected web assets, and starts the packaged app in an isolated offline test. It then produces a disk image and SHA-256 file in `release/`. Only the verified runtime and built app files, licenses and installation information are packaged. No kubeconfigs, SSH mappings, authentication tools, developer checkout or cluster dumps are included. The runtime download is cached under the ignored `dist/runtime/` directory.
+
+The default build is ad hoc signed for local testing. For distribution outside your Mac, follow your team's software release process. A release owner can set `KUBEDECK_SIGN_IDENTITY` to their authorized Developer ID Application identity before building. That mode uses the hardened runtime and requests a signing timestamp. The build does not submit anything for notarization or publish releases. Complete [Apple’s notarization and stapling process](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution) through your authorized release workflow, test on a second Mac and regenerate the checksum after any change to the image.
+
+### Publish a desktop release
+
+1. Build from the reviewed commit using a Developer ID Application certificate. Check the app signature and inspect the contents of the disk image.
+2. Submit the signed disk image to Apple's notary service. Wait for acceptance, staple and validate the ticket, then regenerate the SHA-256 checksum. Test the downloaded app on another Apple silicon Mac with Gatekeeper enabled.
+3. On GitHub, choose **Releases → Draft a new release**. Create a tag matching the package version, such as `v1.0.1`, at the exact commit used for the build. Add the supported macOS version and processor to the release notes.
+4. Attach only the final `.dmg` and its matching `.dmg.sha256` file. Check both filenames and publish the release. Share the [latest release](https://github.com/AJSANU/KubeDeck/releases/latest) once it is available.
+
+## Development and verification
+
+```sh
+npm ci
+npm run check
+npm run build
+npm test
+npm run privacy
+```
+
+The automated suite uses in-memory fixtures, temporary local configurations and mock loopback APIs. Build first so the HTTP test can run. It requires kubectl. Run `npm run test:actions` after building to exercise write controls against an isolated browser fixture with no cluster access. For browser smoke tests, start KubeDeck in one terminal and run `npm run test:browser` in a second terminal with Chrome installed. The optional live test takes context source basenames and performs only read operations on the chosen clusters.
+
+```sh
+node tests/live.cjs YOUR_OMK_FILE_BASENAME YOUR_OKE_FILE_BASENAME
+```
+
+The UI uses React and TypeScript. The Mac window uses AppKit and WebKit. The local Node.js server uses the installed CLIs. No cloud backend is required. This is a standalone local application. Hosted collaboration, vendor extension marketplaces, AI services and an unrestricted interactive terminal are outside its current feature set.
+
+## License
+
+KubeDeck is licensed under the [Apache License, Version 2.0](LICENSE). Third-party dependencies retain their own licenses. The bundled Inter typeface is distributed under the [SIL Open Font License](docs/Inter-LICENSE.txt).

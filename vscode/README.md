@@ -2,6 +2,10 @@
 
 Inspect Kubernetes workloads, follow logs and troubleshoot scheduling problems from a local editor tab. Start with an offline cluster or choose the kubeconfigs you trust. The extension runs in VS Code Desktop 1.96 or later and uses your local tools.
 
+**[kubedeck.in](https://kubedeck.in/)** · [VS Code installation guide](https://kubedeck.in/installation/#vscode) · [kubectl commands](https://kubedeck.in/commands/)
+
+**[Watch the VS Code walkthrough (3:59)](https://kubedeck.in/media/kubedeck-tour.mp4)** — Install KubeDeck, open the offline sample cluster, and investigate a restarting pod using events and previous container logs.
+
 ## Get started
 
 1. Open **Extensions** in VS Code, search for `@id:kubedeck.kubedeck` and select **Install**. For a local VSIX, use **… → Install from VSIX…** instead.

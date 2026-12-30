@@ -4,6 +4,8 @@
 
 A local Kubernetes workspace for macOS, the browser and VS Code. Inspect workloads, follow logs, compare deployments and trace service traffic across clusters.
 
+**[kubedeck.in](https://kubedeck.in/)** · [Features](https://kubedeck.in/features/) · [Installation guide](https://kubedeck.in/installation/) · [kubectl commands](https://kubedeck.in/commands/)
+
 [![Download the latest KubeDeck DMG for macOS](docs/download-macos.svg)](https://github.com/AJSANU/KubeDeck/releases/latest/download/KubeDeck-macOS-arm64.dmg) [![Install KubeDeck from the VS Code Marketplace](docs/install-vscode.svg)](https://marketplace.visualstudio.com/items?itemName=kubedeck.kubedeck)
 
 **Apple silicon · macOS 14 or later** · [Installation](#install-the-desktop-app) · [SHA-256 checksum](https://github.com/AJSANU/KubeDeck/releases/latest/download/KubeDeck-macOS-arm64.dmg.sha256) · [Release notes](https://github.com/AJSANU/KubeDeck/releases/latest) · [Contribute](#contributing)

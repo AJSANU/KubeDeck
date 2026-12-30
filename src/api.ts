@@ -1,3 +1,4 @@
+import { editorRequest, inEditor } from './editor'
 import type { Cluster } from '../server/connections'
 export type { Cluster }
 export type Status = {
@@ -20,12 +21,12 @@ export type Catalog = {
 }
 export const demo: Cluster = {
   id: 'demo',
-  name: 'bio-phx-beta',
-  context: 'bio-phx-beta',
-  provider: 'OKE',
+  name: inEditor ? 'sample-cluster' : 'bio-phx-beta',
+  context: inEditor ? 'sample-cluster' : 'bio-phx-beta',
+  provider: inEditor ? 'Kubernetes' : 'OKE',
   source: 'Built-in sample',
   environment: 'beta',
-  region: 'us-phoenix-1',
+  region: inEditor ? 'local' : 'us-phoenix-1',
   connection: 'direct',
   namespace: 'default',
   auth: 'Offline',
@@ -111,15 +112,20 @@ export function call(id: string, action: string, params: Record<string, any> = {
   const body = JSON.stringify({ id, action, params })
   const share = ['catalog', 'connect', 'list', 'get', 'resources', 'metrics', 'forwards'].includes(action)
   if (share && inflight.has(body)) return inflight.get(body)!
-  const result = fetch('/api', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-KubeDeck': session },
-    body,
-    signal: AbortSignal.timeout(155000),
-  })
-    .then(async (r) => {
-      const d = await r.json()
-      if (!r.ok) throw Error(d.error || 'The local service is unavailable.')
+  const transport = inEditor
+    ? editorRequest(body)
+    : fetch('/api', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-KubeDeck': session },
+        body,
+        signal: AbortSignal.timeout(155000),
+      }).then(async (r) => {
+        const d = await r.json()
+        if (!r.ok) throw Error(d.error || 'The local service is unavailable.')
+        return d
+      })
+  const result = transport
+    .then((d) => {
       if (cacheable && epoch === generation) {
         recent.delete(key)
         if (recent.size >= 12) recent.delete(recent.keys().next().value!)
@@ -142,16 +148,24 @@ export function call(id: string, action: string, params: Record<string, any> = {
   return result
 }
 export const getName = (c: Cluster) =>
-  c.id === 'demo' ? 'Biometrics sandbox' : c.source === 'config' || c.multiContext ? c.context : c.source
+  c.id === 'demo'
+    ? inEditor
+      ? 'Kubernetes sandbox'
+      : 'Biometrics sandbox'
+    : c.source === 'config' || c.multiContext
+      ? c.context
+      : c.source
 export const displayRegion = (r: string) =>
-  ({
-    'us-phoenix-1': 'Phoenix',
-    'us-ashburn-1': 'Ashburn',
-    'ap-mumbai-1': 'Mumbai',
-    'eu-frankfurt-1': 'Frankfurt',
-  })[r] ||
-  r ||
-  'Local'
+  inEditor
+    ? r || 'Local'
+    : {
+        'us-phoenix-1': 'Phoenix',
+        'us-ashburn-1': 'Ashburn',
+        'ap-mumbai-1': 'Mumbai',
+        'eu-frankfurt-1': 'Frankfurt',
+      }[r] ||
+      r ||
+      'Local'
 export const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e))
 export const stored = <T>(key: string, d: T): T => {
   try {

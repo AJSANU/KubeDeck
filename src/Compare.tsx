@@ -1,3 +1,4 @@
+import { saveTextFile } from './editorFiles'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertTriangle,
@@ -242,16 +243,20 @@ function download(snapshot: Snapshot, rows: Diff[]) {
     ]),
   ])
   const csv = [labels, ...data].map((row) => row.map(csvCell).join(',')).join('\r\n')
-  const url = URL.createObjectURL(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }))
-  const link = document.createElement('a')
-  link.download = 'cluster-comparison-' + snapshot.readAt.toISOString().slice(0, 10) + '.csv'
-  link.href = url
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
+  const name = 'cluster-comparison-' + snapshot.readAt.toISOString().slice(0, 10) + '.csv'
+  return saveTextFile(name, '\uFEFF' + csv, 'text/csv')
 }
 
 function defaults(c?: Cluster, activeNamespace = ''): Scope {
-  return { id: c?.id || '', namespace: c?.provider === 'OMK' ? c.namespace || 'default' : activeNamespace }
+  return {
+    id: c?.id || '',
+    namespace:
+      import.meta.env.MODE === 'vscode'
+        ? activeNamespace || (c?.namespace && c.namespace !== 'default' ? c.namespace : '')
+        : c?.provider === 'OMK'
+          ? c.namespace || 'default'
+          : activeNamespace,
+  }
 }
 function contextLabel(c: Cluster, clusters: Cluster[]) {
   const name = getName(c)
@@ -274,7 +279,7 @@ function Picker({
   disabled: boolean
 }) {
   const selected = clusters.find((c) => c.id === scope.id)
-  const locked = selected?.provider === 'OMK' && !!selected.namespace
+  const locked = import.meta.env.MODE !== 'vscode' && selected?.provider === 'OMK' && !!selected.namespace
   return (
     <div className="cmp-picker">
       <div className="cmp-cap">
@@ -467,9 +472,9 @@ function Results({ snapshot, p }: { snapshot: Snapshot; p: Props }) {
           <button
             className="cmp-export"
             disabled={!filtered.length}
-            onClick={() => {
+            onClick={async () => {
               try {
-                download(snapshot, filtered)
+                await download(snapshot, filtered)
               } catch {
                 p.notify('Could not export the comparison.', true)
               }

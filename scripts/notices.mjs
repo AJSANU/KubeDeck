@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 
 const [output, nodeLicense] = process.argv.slice(2)
 if (!output || !nodeLicense || process.argv.length !== 4) {
-  throw new Error('Usage: node scripts/notices.mjs <output.txt> <node-license-file>')
+  throw new Error('Usage: node scripts/notices.mjs <output.txt> <node-license-file|--vscode>')
 }
 const root = dirname(dirname(fileURLToPath(import.meta.url)))
 function read(path) {
@@ -14,8 +14,12 @@ function read(path) {
   return text
 }
 
-const runtime = read(nodeLicense)
-if (!/Node\.js is licensed for use/i.test(runtime) || !runtime.includes('Permission is hereby granted')) {
+// VS Code provides its own extension host. The VSIX does not redistribute Node.js.
+const runtime = nodeLicense === '--vscode' ? undefined : read(nodeLicense)
+if (
+  runtime &&
+  (!/Node\.js is licensed for use/i.test(runtime) || !runtime.includes('Permission is hereby granted'))
+) {
   throw new Error('Provide the complete LICENSE from the bundled Node.js distribution.')
 }
 
@@ -61,5 +65,5 @@ for (const name of [
     )
   }
 }
-add('Node.js and its bundled dependencies', runtime)
+if (runtime) add('Node.js and its bundled dependencies', runtime)
 writeFileSync(output, sections.join('\n\n\n') + '\n', 'utf8')

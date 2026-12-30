@@ -1,3 +1,4 @@
+import { confirmChange } from './editorFiles'
 import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import {
@@ -1017,12 +1018,8 @@ function Create(p: Props) {
     setReceipt('')
     setError('')
   }
-  function select(next: string) {
-    if (
-      yaml !== example(preset, p.namespace) &&
-      !window.confirm('Replace your edited manifest with the selected example?')
-    )
-      return
+  async function select(next: string) {
+    if (yaml !== example(preset, p.namespace) && !(await confirmChange('replace', p.notify))) return
     setPreset(next)
     edit(example(next, p.namespace))
   }

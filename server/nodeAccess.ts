@@ -5,7 +5,6 @@ import { homedir } from 'node:os'
 import { isAbsolute, join } from 'node:path'
 import { promisify } from 'node:util'
 
-const launch = promisify(execFile)
 const maxMappingSize = 256 * 1024
 const mappingError =
   'Check the local node SSH mapping. Use a user-owned JSON file without group or public write access.'
@@ -61,22 +60,28 @@ export async function nodeAlias(
   if (value !== undefined) return aliasName(value)
 }
 
+async function openMacTerminal(alias: string) {
+  if (process.platform !== 'darwin') throw new Error('Open the configured SSH alias in your local terminal.')
+  const url = 'ssh://' + aliasName(alias)
+  // Delegate host authentication and known-host handling to the user’s local SSH profile.
+  try {
+    await promisify(execFile)('/usr/bin/open', ['-b', 'com.apple.Terminal', url], {
+      timeout: 8000,
+      shell: false,
+      maxBuffer: 32768,
+    })
+  } catch {
+    throw new Error('Terminal could not open. Copy the SSH command and run it locally.')
+  }
+}
+
 export const nodeTerminal = {
   aliasFor: nodeAlias,
-  supported: process.platform === 'darwin',
-  async open(alias: string) {
-    if (process.platform !== 'darwin')
-      throw new Error('Open the configured SSH alias in your local terminal.')
-    const url = 'ssh://' + aliasName(alias)
-    // Delegate host authentication and known-host handling to the user’s local SSH profile.
-    try {
-      await launch('/usr/bin/open', ['-b', 'com.apple.Terminal', url], {
-        timeout: 8000,
-        shell: false,
-        maxBuffer: 32768,
-      })
-    } catch {
-      throw new Error('Terminal could not open. Copy the SSH command and run it locally.')
-    }
-  },
+  supported: process.env.KUBEDECK_EDITOR !== 'true' && process.platform === 'darwin',
+  open:
+    process.env.KUBEDECK_EDITOR === 'true'
+      ? async (_alias: string) => {
+          throw new Error('No editor terminal is available.')
+        }
+      : openMacTerminal,
 }

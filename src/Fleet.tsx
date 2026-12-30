@@ -1,3 +1,4 @@
+import EditorWelcome from './EditorWelcome'
 import { useState, useMemo } from 'react'
 import {
   ArrowUpRight,
@@ -27,11 +28,14 @@ import {
   type Status,
   errorText,
 } from './api'
-export const providerGlyph = (provider: string) => (
-  <span className={'glyph ' + provider}>
-    {provider === 'OMK' ? <Layers size={17} /> : <Network size={17} />}
-  </span>
-)
+export function providerGlyph(provider: string) {
+  const managed = import.meta.env.MODE !== 'vscode' && provider === 'OMK'
+  return (
+    <span className={'glyph ' + (managed ? 'managed' : provider)}>
+      {managed ? <Layers size={17} /> : <Network size={17} />}
+    </span>
+  )
+}
 export const human = (v: string) =>
   v === 'prod'
     ? 'Production'
@@ -62,8 +66,8 @@ export function Pill({ state }: { state?: Status }) {
 }
 function Skyline({ place }: { place: string }) {
   const id = 'land' + place.replace(/[^a-z0-9]/gi, '')
-  const phx = place === 'Phoenix',
-    sea = place === 'Mumbai'
+  const phx = import.meta.env.MODE !== 'vscode' && place === 'Phoenix',
+    sea = import.meta.env.MODE !== 'vscode' && place === 'Mumbai'
   return (
     <svg className="skyline" viewBox="0 0 276 116" preserveAspectRatio="xMaxYMax meet" aria-hidden>
       <defs>
@@ -231,6 +235,9 @@ export default function Fleet({ catalog, open, update, reload, notify, add, samp
       notify(errorText(e), true)
     }
   }
+  if (import.meta.env.MODE === 'vscode' && !clusters.length) {
+    return <EditorWelcome add={add} sample={sample} restricted={catalog.scope === 'Restricted Mode'} />
+  }
   return (
     <div className="fleet">
       <div className="page-head">
@@ -239,9 +246,18 @@ export default function Fleet({ catalog, open, update, reload, notify, add, samp
             Clusters <span className="total">{clusters.length}</span>
           </h1>
           <p>
-            {connected} connected across {regions.length} regions <span className="middot">·</span>{' '}
-            {clusters.filter((c) => c.provider === 'OKE').length} OKE and{' '}
-            {clusters.filter((c) => c.provider === 'OMK').length} OMK contexts
+            {import.meta.env.MODE === 'vscode' ? (
+              connected +
+              ' connected · ' +
+              clusters.length +
+              (clusters.length === 1 ? ' local context' : ' local contexts')
+            ) : (
+              <>
+                {connected} connected across {regions.length} regions <span className="middot">·</span>{' '}
+                {clusters.filter((c) => c.provider === 'OKE').length} OKE and{' '}
+                {clusters.filter((c) => c.provider === 'OMK').length} OMK contexts
+              </>
+            )}
           </p>
         </div>
         <div className="actions">
@@ -279,7 +295,13 @@ export default function Fleet({ catalog, open, update, reload, notify, add, samp
             <button
               className={
                 'region-card ' +
-                (r === 'Phoenix' ? 'sand' : r === 'Mumbai' ? 'blue' : 'teal') +
+                (import.meta.env.MODE === 'vscode'
+                  ? 'teal'
+                  : r === 'Phoenix'
+                    ? 'sand'
+                    : r === 'Mumbai'
+                      ? 'blue'
+                      : 'teal') +
                 (region === r ? ' chosen' : '')
               }
               key={r}
@@ -472,7 +494,11 @@ export default function Fleet({ catalog, open, update, reload, notify, add, samp
             <Database />
             <b>{clusters.length ? 'No matching contexts' : 'No local contexts found'}</b>
             <button className="link" onClick={clusters.length ? reset : add}>
-              {clusters.length ? 'Clear filters' : 'Add a local path'}
+              {clusters.length
+                ? 'Clear filters'
+                : import.meta.env.MODE === 'vscode'
+                  ? 'Choose a kubeconfig'
+                  : 'Add a local path'}
             </button>
           </div>
         )}
@@ -530,8 +556,12 @@ export default function Fleet({ catalog, open, update, reload, notify, add, samp
               <button
                 className="kd-btn"
                 onClick={async () => {
-                  await navigator.clipboard.writeText(inspect.id)
-                  notify('Context ID copied')
+                  try {
+                    await navigator.clipboard.writeText(inspect.id)
+                    notify('Context ID copied')
+                  } catch {
+                    notify('Clipboard unavailable. Select and copy the context ID manually.', true)
+                  }
                 }}
               >
                 <Clipboard /> Copy ID

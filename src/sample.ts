@@ -21,12 +21,13 @@ const entity = (
   spec,
   status,
 })
+const editorSample = import.meta.env.MODE === 'vscode'
 const apps = [
-  'passive-liveness',
-  'face-detection',
+  editorSample ? 'batch-renderer' : 'passive-liveness',
+  editorSample ? 'render-worker' : 'face-detection',
   'session-api',
   'orchestrator',
-  'face-recognition',
+  editorSample ? 'catalog-service' : 'face-recognition',
   'worker',
   'control-plane',
   'metrics-agent',
@@ -36,11 +37,11 @@ const apps = [
   'scheduler',
 ]
 const spaces = [
-  'abis-passive',
-  'abis-model-fd',
+  editorSample ? 'batch-jobs' : 'abis-passive',
+  editorSample ? 'render-pool' : 'abis-model-fd',
   'session-api',
   'orchestrator',
-  'abis-recognition',
+  editorSample ? 'catalog-services' : 'abis-recognition',
   'worker',
   'control-plane',
   'monitoring',
@@ -67,7 +68,7 @@ const nodes = Array.from({ length: 18 }, (_, i) =>
       },
     },
     {
-      'topology.kubernetes.io/zone': 'phx-' + ((i % 3) + 1),
+      'topology.kubernetes.io/zone': (editorSample ? 'zone-' : 'phx-') + ((i % 3) + 1),
       'node.kubernetes.io/instance-type': i < 12 ? 'gpu-a10' : 'compute-16',
     },
   ),

@@ -1,3 +1,4 @@
+import { saveTextFile } from './editorFiles'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertCircle,
@@ -366,11 +367,8 @@ function Explorer({ clusterId, namespace, refresh, notify, onNavigate }: Props) 
       .join('\n')
     try {
       if (download) {
-        const link = document.createElement('a')
-        link.href = URL.createObjectURL(new Blob([text + '\n'], { type: 'text/plain;charset=utf-8' }))
-        link.download = 'pod-logs-' + new Date().toISOString().slice(0, 19).replaceAll(':', '-') + '.txt'
-        link.click()
-        window.setTimeout(() => URL.revokeObjectURL(link.href), 1500)
+        const name = 'pod-logs-' + new Date().toISOString().slice(0, 19).replaceAll(':', '-') + '.txt'
+        await saveTextFile(name, text + '\n')
       } else {
         await navigator.clipboard.writeText(text)
         notify('Copied ' + matched.length.toLocaleString() + ' matching lines')

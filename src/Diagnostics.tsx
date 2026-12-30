@@ -137,6 +137,21 @@ function ResourceLink({
     </button>
   )
 }
+const componentRules: [string, RegExp][] =
+  import.meta.env.MODE === 'vscode'
+    ? [
+        ['Services', /(?:^|[-_ ])(?:api|service|gateway)(?:[-_ ]|$)/],
+        ['Workers', /(?:^|[-_ ])(?:worker|renderer|consumer|batch)(?:[-_ ]|$)/],
+        ['Monitoring', /(?:^|[-_ ])(?:monitoring|metrics|telemetry)(?:[-_ ]|$)/],
+        ['System', /(?:^|[-_ ])(?:kube-system|control-plane|scheduler|ingress)(?:[-_ ]|$)/],
+      ]
+    : [
+        ['Face detection', /face[-_ ]?detect|(?:^|[-_ ])(?:fd|facedet)(?:[-_ ]|$)/],
+        ['Liveness', /liveness|(?:^|[-_ ])(?:passive|active)[-_ ]?live/],
+        ['Face recognition', /face[-_ ]?(?:recog|match)|(?:^|[-_ ])fr(?:[-_ ]|$)/],
+        ['API', /(?:^|[-_ ])api(?:[-_ ]|$)|dataplane-api|control-plane|sessionapi/],
+      ]
+const components = [...componentRules.map(([label]) => label), 'Other']
 function groupFor(o: Obj): string {
   const text = [
     name(o),
@@ -146,11 +161,7 @@ function groupFor(o: Obj): string {
   ]
     .join(' ')
     .toLowerCase()
-  if (/face[-_ ]?detect|(?:^|[-_ ])(?:fd|facedet)(?:[-_ ]|$)/.test(text)) return 'Face detection'
-  if (/liveness|(?:^|[-_ ])(?:passive|active)[-_ ]?live/.test(text)) return 'Liveness'
-  if (/face[-_ ]?(?:recog|match)|(?:^|[-_ ])fr(?:[-_ ]|$)/.test(text)) return 'Face recognition'
-  if (/(?:^|[-_ ])api(?:[-_ ]|$)|dataplane-api|control-plane|sessionapi/.test(text)) return 'API'
-  return 'Other'
+  return componentRules.find(([, pattern]) => pattern.test(text))?.[0] ?? 'Other'
 }
 
 export default function Diagnostics(props: Props) {
@@ -850,7 +861,7 @@ function Signals({ data, onNavigate, clusterId, refresh }: View) {
           onChange={(e) => setComponent(e.target.value)}
         >
           <option value="">All components</option>
-          {['Face detection', 'Liveness', 'Face recognition', 'API', 'Other'].map((c) => (
+          {components.map((c) => (
             <option value={c} key={c}>
               {c} ({groups.filter((g) => g.component === c && (!issuesOnly || g.rank)).length})
             </option>

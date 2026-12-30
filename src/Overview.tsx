@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ArrowRight, Box, Boxes, CircleCheck, Clock3, Cpu, Layers, Server, TriangleAlert } from 'lucide-react'
 import { call, errorText, ago } from './api'
+import { reportEditorState } from './editor'
 import { recordUsage, Trends } from './Trends'
 type Row = Record<string, any>
 type Nav = (page: string, name?: string) => void
@@ -200,6 +201,9 @@ export default function Overview({
       valid = false
     }
   }, [clusterId, namespace, refresh])
+  useEffect(() => {
+    if (clusterId === 'demo' && ready && d.pods && d.nodes) reportEditorState('sampleReady')
+  }, [clusterId, ready, d.pods, d.nodes, refresh])
   const pods: Row[] = d.pods || [],
     nodes: Row[] = d.nodes || [],
     events: Row[] = [...(d.events || [])].sort((a, b) => Date.parse(rel(b)) - Date.parse(rel(a))),

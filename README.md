@@ -2,11 +2,50 @@
 
 [☕ Buy Me a Coffee](https://buymeacoffee.com/kubedeck)
 
-A local Kubernetes workspace for Biometrics on-call. Connect OKE and OMK contexts, inspect pods, compare deployments, trace service traffic and check GPU capacity from the desktop app or a local browser window.
+A local Kubernetes workspace for macOS, the browser and VS Code. Inspect workloads, follow logs, compare deployments and trace service traffic across clusters.
 
 [![Download the latest KubeDeck DMG for macOS](docs/download-macos.svg)](https://github.com/AJSANU/KubeDeck/releases/latest/download/KubeDeck-macOS-arm64.dmg)
+[![Install KubeDeck in VS Code from a local VSIX](docs/install-vscode.svg)](#install-in-vs-code)
 
 **Apple silicon · macOS 14 or later** · [Installation](#install-the-desktop-app) · [SHA-256 checksum](https://github.com/AJSANU/KubeDeck/releases/latest/download/KubeDeck-macOS-arm64.dmg.sha256) · [Release notes](https://github.com/AJSANU/KubeDeck/releases/latest) · [Contribute](#contributing)
+
+## Install in VS Code
+
+KubeDeck opens as a dashboard in **VS Code Desktop 1.96 or later**. You can use it independently of the Mac app. This preview installs from a local VSIX and has no Marketplace listing.
+
+1. Open the Extensions view with **⇧⌘X** on Mac or **Ctrl+Shift+X** on Windows and Linux.
+2. Choose **… → Install from VSIX…** and select `KubeDeck-0.1.1.vsix`. If you need a package, follow [Build the VSIX](#build-the-vsix).
+3. Select **KubeDeck** in the Activity Bar, or open the Command Palette and run **KubeDeck: Explore Sample Cluster**. The offline sample needs no credentials. Try **Workloads → Pods → CrashLoopBackOff**, then open **Logs** and select **Previous**.
+4. For live data, install `kubectl` and any required authentication helper locally. In a trusted window, run **KubeDeck: Add Local Kubeconfig**, select one or more trusted files and review any credential helpers. Check only the files you trust for this tab. Choose **Connect** beside one context or **Connect all** to check the selection and retry matching local tunnels. Install Helm for chart operations.
+
+Use **KubeDeck: Search** to find a resource or **KubeDeck: Open kubectl Console** for read-only commands. Sessions start read-only. **KubeDeck: Change Session Access** lets you enable changes for the loaded contexts after confirmation. Closing the dashboard clears file selections, stops managed forwards and resets access. Restricted Mode allows only the offline sample.
+
+The extension reads selected configs locally and leaves your terminal's current context unchanged. Live requests use your local tools and their configured endpoints. Review the [extension guide](vscode/README.md) for credential helpers and session controls.
+
+<details>
+<summary>Preview the VS Code dashboard</summary>
+
+![KubeDeck in VS Code with local file selection, an offline sample and the kubectl reference](docs/vscode-welcome.png)
+
+</details>
+
+### Build the VSIX
+
+Use Node.js 22.12 or later and npm. Run these commands from the root of a Git checkout containing the extension.
+
+```sh
+npm ci
+npm ci --prefix vscode --ignore-scripts
+npm run package:vscode
+```
+
+The package is written to `release/KubeDeck-0.1.1.vsix`. Use **Install from VSIX…** above or run the following command if the VS Code CLI is on your path.
+
+```sh
+code --install-extension release/KubeDeck-0.1.1.vsix --do-not-sync
+```
+
+To verify the dashboard after building, run `npm run test:vscode` with Chrome installed. It exercises the bundled interface using synthetic data.
 
 ## Install the desktop app
 
@@ -39,7 +78,7 @@ Install `kubectl` and any credential helper your cluster uses, then sign in loca
 
 KubeDeck starts **read-only**. Switching modes restarts the local service, closes managed forwards, clears temporary context paths and discards unsaved edits. See [Enable writes for one session](#enable-writes-for-one-session). Quit with **⌘ Q** to stop the app and its local service.
 
-![KubeDeck overview with synthetic workloads, resource charts and the kubectl panel](docs/overview.png)
+![KubeDeck overview with synthetic workloads and resource charts](docs/overview.png)
 
 *The screenshot uses the offline sample. Your live workspace reflects the permissions of your current identity.*
 
@@ -89,20 +128,22 @@ For a permanent shortcut, add the equivalent export with the absolute checkout p
 
 ## Add a kubeconfig and visualize it
 
-1. Store a **trusted** kubeconfig outside this repository, for example `~/.kube/bio-beta`. Leave its CA, credential files and any relative paths together. Restrict the file to your account with `chmod 600 "$HOME/.kube/bio-beta"`.
+These steps cover the desktop and browser apps. For the editor, use [Add Local Kubeconfig in VS Code](#install-in-vs-code).
+
+1. Store a **trusted** kubeconfig outside this repository, for example `~/.kube/demo-lab`. Leave its CA, credential files and any relative paths together. Restrict the file to your account with `chmod 600 "$HOME/.kube/demo-lab"`.
 2. Check the contexts and network access in a terminal. These commands leave the global current context unchanged.
 
    ```sh
-   kubectl --kubeconfig "$HOME/.kube/bio-beta" config get-contexts
-   kubectl --kubeconfig "$HOME/.kube/bio-beta" --context YOUR_CONTEXT get --raw=/version
+   kubectl --kubeconfig "$HOME/.kube/demo-lab" config get-contexts
+   kubectl --kubeconfig "$HOME/.kube/demo-lab" --context YOUR_CONTEXT get --raw=/version
    ```
 
 3. In **Clusters**, click **Rescan**. For a file outside the default scope, use **Add context**, enter an absolute path or a path beginning with `~/`, and choose **Add context**. The app reads the file on this machine. Only the path is passed to the loopback service. There is no upload form.
-4. Select a region or filter by **OKE**, **OMK** or environment. Click **Connect** or **Open** beside the matching context. Click the row itself to see the source basename, namespace, route, context ID and any connection error. Star a context to pin it.
-5. **Overview** shows pod readiness, deployment status, events and CPU/memory when available. Enable auto refresh and choose **History** on the usage chart to build a local trend for up to an hour. Select a namespace, open **Workloads → Pods**, choose a row, then inspect **Events**, **Logs**, **YAML** or **Describe**. For an OMK context with a configured namespace, KubeDeck starts inside that namespace.
+4. Select a region or filter by connection type or environment. Click **Connect** or **Open** beside the matching context. Click the row itself to see the source basename, namespace, route, context ID and any connection error. Star a context to pin it.
+5. **Overview** shows pod readiness, deployment status, events and CPU/memory when available. Enable auto refresh and choose **History** on the usage chart to build a local trend for up to an hour. Select a namespace, open **Workloads → Pods**, choose a row, then inspect **Events**, **Logs**, **YAML** or **Describe**. For a managed context with a configured namespace, KubeDeck starts inside that namespace.
 6. Use **Topology** to follow a Service selector to its pods, **Health signals** for related failures, and **GPU planner** to simulate moving workloads off a node. These are read-only analyses. Trailing or partial data, missing permissions and scheduling constraints can affect conclusions.
 
-**Adding paths permanently.** Paths added in the UI last for this server session. Use a repeated `--config` option for files or folders on subsequent launches. An explicit path can include a context outside Biometrics. The normal search inspects regular files in the top level of `~/.kube` and locations named by `KUBECONFIG`. Caches, backup files and subdirectories are skipped. Names are matched against `bio`, `biometric`, `biometrics` or `abis` in the filename, context or namespace. A file must contain at least one valid context and cluster reference. Multiple contexts in one file are supported.
+**Adding paths permanently.** Paths added in the UI last for this server session. Use a repeated `--config` option for files or folders on subsequent launches. An explicit path bypasses the default name filter. The normal search inspects regular files in the top level of `~/.kube` and locations named by `KUBECONFIG`. Caches, backup files and subdirectories are skipped. Use `--all-contexts` to include every valid local context regardless of its name. A file must contain at least one valid context and cluster reference. Multiple contexts in one file are supported.
 
 ```sh
 ./kubedeck connect --config "$HOME/private/team-cluster" --config "$HOME/private/extra-contexts"
@@ -114,7 +155,7 @@ For a permanent shortcut, add the equivalent export with the absolute checkout p
 
 | Command | Behavior |
 | --- | --- |
-| `./kubedeck connect` | Discover the Biometrics workspace. Check API versions in the background, four at a time. |
+| `./kubedeck connect` | Discover contexts matching the default workspace filter. Check API versions in the background, four at a time. |
 | `./kubedeck connect --no-probe` | Start without contacting any clusters until you select one or use Connect all. |
 | `./kubedeck connect --all-contexts` | Show every discovered local context. Automatic checks are off by default in this mode. |
 | `./kubedeck connect --all-contexts --all` | Explicitly check every discovered context. |
@@ -126,7 +167,7 @@ A green connection means that the API version request succeeded. It does not gua
 
 ### Private routes and local sign-in
 
-KubeDeck passes the selected file and context explicitly to kubectl and Helm. It never runs `kubectl config use-context`. Existing loopback listeners are reused. After a failed direct check, an OKE context can use a successful peer's HTTPS loopback endpoint **only** if the validated cluster identifier, region and embedded CA match. The original context and credentials remain in use. Inspect **Verified tunnel** to see the selected peer. Certificate verification stays enabled for these retries.
+KubeDeck passes the selected file and context explicitly to kubectl and Helm. It never runs `kubectl config use-context`. Existing loopback listeners are reused. After a failed direct check, a supported managed context can use a successful peer's HTTPS loopback endpoint **only** if the validated cluster identifier, region and embedded CA match. The original context and credentials remain in use. Inspect **Verified tunnel** to see the selected peer. Certificate verification stays enabled for these retries.
 
 For automatic SSH startup, use a trusted alias from your SSH configuration and a local JSON file **outside the checkout**, such as `~/.kubedeck/tunnels.json`. Use the unique context ID from `./kubedeck list`. Replace the placeholders with your approved route. The destination host is reachable from the jump host.
 
@@ -172,7 +213,7 @@ Kubeconfigs may run credential plugins. A known local session helper is validate
 
 ### Pod and workload actions
 
-![Pod actions in a filtered namespace using offline sample data](docs/pod-actions.png)
+![Pod actions filtered by restart status using offline sample data](docs/pod-actions.png)
 
 In **Workloads → Pods**, click the log icon for container logs or **⋯** for the actions menu. The **Actions** column stays visible while you scroll sideways. You can also open a row and choose **Actions** in its details panel.
 
@@ -243,12 +284,12 @@ The console supports a bounded set of `get`, `describe`, `logs`, `top`, `auth ca
 
 ## Safety and data handling
 
-- The app listens on `127.0.0.1` only. API requests require the expected host, origin and a per-launch session token. Static files are served from a restricted build directory. Runtime assets, icons and fonts are local.
+- The desktop and browser apps listen on `127.0.0.1` only. The VS Code extension uses the editor message channel and starts no HTTP server. API requests require the expected host, origin and a per-launch session token. Static files are served from a restricted build directory. Runtime assets, icons and fonts are local.
 - The app reads kubeconfigs in place. Their contents, private keys and authentication tokens are never sent to a hosted service by KubeDeck. kubectl, Helm, SSH and trusted authentication helpers communicate with the configured endpoints as needed. The server does not record cluster dumps, logs or console history on disk. The browser reuses redacted list and usage results for up to seven seconds between views. A manual refresh bypasses this cache.
 - Default mode blocks cluster mutations and pod exec. Local-only port forwards, authorization checks and supported server dry runs are available as permitted by the cluster. A port forward gives local processes access to its target until stopped.
 - In write mode, check the context, namespace and exact resource name before confirming. Supported changes include scaling, rollout restart and rollback, cordon, uncordon, drain, deletion, restricted single-resource YAML changes, Helm release changes and individual pod commands. Editing hides unsafe or redacted objects. Server dry runs still send the proposed workload manifest to the selected API.
 - Secret and ConfigMap payloads, literal environment values and common credential fields are masked. Logs and arbitrary custom resources can still contain sensitive material. Review any exports before sharing. Local storage is used for display preferences and pinned context IDs. SSH alias mappings stay in a separate local file.
-- Keep all kubeconfigs outside the project. Ignore rules cover local references, OKE and OMK filenames, standard kubeconfig patterns, credential files, tunnels and generated artifacts. Run `npm run privacy` to check the working tree. Ignoring a filename does not remove files that were previously tracked or forcibly added.
+- Keep all kubeconfigs outside the project. Ignore rules cover local references, provider-specific filenames, standard kubeconfig patterns, credential files, tunnels and generated artifacts. Run `npm run privacy` to check the working tree. Ignoring a filename does not remove files that were previously tracked or forcibly added.
 
 ## Troubleshooting
 
@@ -310,10 +351,10 @@ npm run privacy
 The automated suite uses in-memory fixtures, temporary local configurations and mock loopback APIs. Build first so the HTTP test can run. It requires kubectl. Run `npm run test:actions` after building to exercise write controls against an isolated browser fixture with no cluster access. For browser smoke tests, start KubeDeck in one terminal and run `npm run test:browser` in a second terminal with Chrome installed. The optional live test takes context source basenames and performs only read operations on the chosen clusters.
 
 ```sh
-node tests/live.cjs YOUR_OMK_FILE_BASENAME YOUR_OKE_FILE_BASENAME
+node tests/live.cjs FIRST_FILE_BASENAME SECOND_FILE_BASENAME
 ```
 
-The UI uses React and TypeScript. The Mac window uses AppKit and WebKit. The local Node.js server uses the installed CLIs. No cloud backend is required. This is a standalone local application. Hosted collaboration, vendor extension marketplaces, AI services and an unrestricted interactive terminal are outside its current feature set.
+The UI uses React and TypeScript. The Mac window uses AppKit and WebKit. The local Node.js server uses the installed CLIs. No cloud backend is required. The VS Code extension runs the same Kubernetes operations inside the local extension host.
 
 ## License
 

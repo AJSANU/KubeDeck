@@ -119,8 +119,14 @@ function stopProcess(proc: ChildProcess) {
     if (proc.exitCode === null && proc.signalCode === null) proc.kill('SIGKILL')
   }, 1000).unref()
 }
-function command(tool: 'kubectl' | 'helm', args: string[], opts: Options = {}): Promise<string> {
+function command(
+  tool: 'kubectl' | 'helm',
+  args: string[],
+  opts: Options = {},
+  signal?: AbortSignal,
+): Promise<string> {
   return new Promise((resolve, reject) => {
+    signal?.throwIfAborted()
     const child = spawn(tool, args, { shell: false, windowsHide: true })
     const stdout: Buffer[] = [],
       stderr: Buffer[] = []
@@ -138,6 +144,8 @@ function command(tool: 'kubectl' | 'helm', args: string[], opts: Options = {}): 
       () => fail(tool + ' timed out. Check connectivity and cluster status.'),
       opts.timeout ?? 30_000,
     )
+    const cancel = () => fail('The KubeDeck session closed.')
+    signal?.addEventListener('abort', cancel, { once: true })
     child.on('error', () => fail('Could not run ' + tool + '. Check that it is installed and on PATH.'))
     child.stdin.on('error', () => {
       /* A rejected request may close stdin early. */
@@ -152,6 +160,7 @@ function command(tool: 'kubectl' | 'helm', args: string[], opts: Options = {}): 
       errBytes += chunk.length
     })
     child.on('close', (code) => {
+      signal?.removeEventListener('abort', cancel)
       if (ended) return
       clearTimeout(timer)
       ended = true
@@ -573,8 +582,10 @@ async function dispatch(
   allowWrites: boolean,
   run: Run,
   flags: () => Promise<string[]>,
-  terminal = nodeTerminal,
+  terminal: typeof nodeTerminal & { target?: string } = nodeTerminal,
+  signal?: AbortSignal,
 ) {
+  signal?.throwIfAborted()
   if (writes.has(action)) {
     check(allowWrites, 'Writes are disabled for this connection.')
     check(name(p.name) === p.confirm, 'Confirm by entering the exact object name.')
@@ -631,8 +642,9 @@ async function dispatch(
       alias === (await terminal.aliasFor(id, node)),
       'The SSH mapping changed. Reopen the node and confirm again.',
     )
+    signal?.throwIfAborted()
     await terminal.open(alias)
-    return { text: 'SSH requested in Terminal. Check the connection there.' }
+    return { text: 'SSH requested in ' + (terminal.target ?? 'Terminal') + '. Check the connection there.' }
   }
   if (action === 'forwards')
     return { items: [...tunnels.values()].filter((t) => t.owner === id).map((t) => t.info) }
@@ -657,11 +669,13 @@ async function dispatch(
       localPort: integer(p.localPort, 1024, 65535, 'Local port'),
       remotePort: integer(p.remotePort, 1, 65535, 'Remote port'),
     }
-    return startForward(id, info, await flags())
+    const connection = await flags()
+    signal?.throwIfAborted()
+    return startForward(id, info, connection)
   }
   if (action === 'helmCharts') {
     // Search only the local repository index, without preparing a cluster connection.
-    const charts = json(await command('helm', ['search', 'repo', '-o', 'json']))
+    const charts = json(await command('helm', ['search', 'repo', '-o', 'json'], {}, signal))
     return { items: Array.isArray(charts) ? redact(charts) : [] }
   }
   if (action.startsWith('helm')) return helm(action, p, run)
@@ -856,10 +870,19 @@ async function dispatch(
   throw new Error('Unsupported cluster action.')
 }
 
-export async function kube(id: string, action: string, p: Params, allowWrites: boolean): Promise<any> {
+export async function kube(
+  id: string,
+  action: string,
+  p: Params,
+  allowWrites: boolean,
+  openSsh?: (alias: string) => Promise<void>,
+  signal?: AbortSignal,
+): Promise<any> {
   let prepared: Promise<void> | undefined
   async function flags() {
+    signal?.throwIfAborted()
     await (prepared ??= prepare(id))
+    signal?.throwIfAborted()
     return kubectlArgs(id)
   }
   const run: Run = async (args, opts, useHelm) => {
@@ -868,9 +891,14 @@ export async function kube(id: string, action: string, p: Params, allowWrites: b
       useHelm ? 'helm' : 'kubectl',
       [...(useHelm ? helmArgs(connection) : connection), ...args],
       opts,
+      signal,
     )
   }
-  const result = await dispatch(id, action, p, allowWrites, run, flags)
+  // The host controls terminal creation. The selected alias and identity checks remain local to dispatch.
+  const terminal = openSsh
+    ? { ...nodeTerminal, supported: true, open: openSsh, target: 'the VS Code terminal' }
+    : nodeTerminal
+  const result = await dispatch(id, action, p, allowWrites, run, flags, terminal, signal)
   if (action === 'list' || action === 'get') {
     if (p.output === 'yaml') return { text: stringify(result, { lineWidth: 120 }) }
     if (p.output === 'json') return { text: JSON.stringify(result, null, 2) }

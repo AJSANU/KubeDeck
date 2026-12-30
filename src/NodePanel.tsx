@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { AlertCircle, Box, Clipboard, ExternalLink, Loader2, RefreshCw, Search, Terminal } from 'lucide-react'
 import { call, errorText } from './api'
+import { inEditor } from './editor'
 import { configPicker } from './desktop'
 import './node-panel.css'
 
@@ -318,7 +319,11 @@ function Launch({ props, alias }: { props: Props; alias: string }) {
   }
   return (
     <div className="np-confirm">
-      <p>Opens an interactive SSH session in Terminal outside KubeDeck. Authenticate only in Terminal.</p>
+      <p>
+        {inEditor
+          ? 'Opens an SSH session in the integrated terminal. Authenticate only in that terminal.'
+          : 'Opens an interactive SSH session in Terminal outside KubeDeck. Authenticate only in Terminal.'}
+      </p>
       <label>
         Type <b>{name}</b> to confirm
         <input
@@ -389,9 +394,11 @@ function NodeAccess(props: Props) {
             ) : (
               <p className="rb-hint">
                 {!props.allowWrites
-                  ? configPicker
-                    ? 'To allow Terminal launch, choose Session → Enable Writes… → Restart With Writes in the macOS menu bar. You can also copy the command and run it yourself.'
-                    : 'This session is read-only. Run the copied command in Terminal or restart KubeDeck with ./kubedeck connect --write to enable launching.'
+                  ? inEditor
+                    ? 'Use KubeDeck: Change Session Access to allow supported Terminal launches, or copy the command.'
+                    : configPicker
+                      ? 'To allow Terminal launch, choose Session → Enable Writes… → Restart With Writes in the macOS menu bar. You can also copy the command and run it yourself.'
+                      : 'This session is read-only. Run the copied command in Terminal or restart KubeDeck with ./kubedeck connect --write to enable launching.'
                   : 'Terminal launch is unavailable for this node. Run the copied command in your own terminal.'}
               </p>
             )}

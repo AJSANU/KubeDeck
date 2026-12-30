@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="272" height="48" viewBox="0 0 272 48" role="img" aria-labelledby="title">
+  <title id="title">Install KubeDeck in VS Code from a local VSIX</title>
+  <rect x=".5" y=".5" width="271" height="47" rx="10" fill="#28213c" stroke="#72628f"/>
+  <g fill="none" stroke="#66e7cb" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
+    <rect x="16" y="15" width="8" height="8" rx="1.5"/>
+    <rect x="16" y="27" width="8" height="8" rx="1.5"/>
+    <rect x="28" y="27" width="8" height="8" rx="1.5"/>
+    <path d="M32 13v9m-4.5-4.5h9"/>
+  </g>
+  <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif" font-weight="600">
+    <text x="48" y="29.5" font-size="15" fill="#fff">Install in VS Code</text>
+    <path d="M215 12v24" stroke="#5f537c"/>
+    <text x="243" y="28.5" text-anchor="middle" font-size="12" letter-spacing=".5" fill="#d8c9ff">VSIX</text>
+  </g>
+</svg>

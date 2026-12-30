@@ -66,6 +66,7 @@ playwright-report/
 **/traces/
 release/
 *.dmg
+*.vsix
 *.app/
 *.pkg
 *.mobileprovision

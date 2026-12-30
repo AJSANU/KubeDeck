@@ -354,6 +354,72 @@ test('aliases never match a different identity, CA, region, unverified helper, a
   assert.deepEqual(kubectlArgs(a.id), ['--kubeconfig', join(kube, 'a'), '--context', 'source'])
 })
 
+const editorArgs = ['token', '--cluster-id', 'cluster-a', '--region', 'zone-one', '--profile', 'reader']
+
+function editorConfig(name: string, endpoint: string, args = editorArgs, target: object = {}) {
+  const doc = config(name, endpoint, { exec: { command: 'fixture-login', args } })
+  Object.assign(doc.clusters[0].cluster, { 'certificate-authority-data': 'Y2VydGlmaWNhdGU=', ...target })
+  return doc
+}
+
+test('editor route reuse preserves the selected file, context and TLS identity', async () => {
+  process.env.KUBEDECK_EDITOR = 'true'
+  const endpoint = 'https://127.0.0.1:16443'
+  const source = editorConfig('original', 'https://api.invalid', editorArgs, {
+    'tls-server-name': 'api.invalid',
+  })
+  const peer = editorConfig('local', endpoint, editorArgs, { 'tls-server-name': 'peer.invalid' })
+  const files = [await write(join(home, 'a'), source), await write(join(home, 'b'), peer)]
+  process.env.KUBEDECK_TRUSTED_CONFIGS = files.join(delimiter)
+  const [a, b] = await discover(files, { explicitOnly: true })
+  const base = ['--kubeconfig', files[0], '--context', 'original']
+  assert.equal(a.provider, 'Kubernetes')
+  assert.equal(tryLocalAlias(a.id, []), undefined)
+  assert.equal(tryLocalAlias(a.id, [b.id]), b.id)
+  assert.deepEqual(kubectlArgs(a.id), [...base, '--server', endpoint])
+  assert.deepEqual(kubectlArgs(b.id), ['--kubeconfig', files[1], '--context', 'local'])
+  assert.equal(await readFile(files[0], 'utf8'), JSON.stringify(source))
+  assert.equal(await readFile(files[1], 'utf8'), JSON.stringify(peer))
+  await write(files[1], editorConfig('local', endpoint, [...editorArgs, '--changed']))
+  assert.throws(() => kubectlArgs(a.id), /changed/)
+  assert.equal(tryLocalAlias(a.id, [b.id]), undefined)
+  assert.deepEqual(kubectlArgs(a.id), base)
+})
+
+test('editor routes reject mismatched trust anchors, helper arguments, untrusted files and insecure TLS', async () => {
+  process.env.KUBEDECK_EDITOR = 'true'
+  const endpoint = 'https://127.0.0.1:16443'
+  const source = await write(join(home, 'a'), editorConfig('original', 'https://api.invalid'))
+  const candidates = [
+    editorConfig('ca', endpoint, editorArgs, { 'certificate-authority-data': 'b3RoZXI=' }),
+    editorConfig(
+      'cluster',
+      endpoint,
+      editorArgs.map((s) => (s === 'cluster-a' ? 'cluster-b' : s)),
+    ),
+    editorConfig(
+      'region',
+      endpoint,
+      editorArgs.map((s) => (s === 'zone-one' ? 'zone-two' : s)),
+    ),
+    editorConfig(
+      'profile',
+      endpoint,
+      editorArgs.map((s) => (s === 'reader' ? 'other' : s)),
+    ),
+    editorConfig('insecure', endpoint, editorArgs, { 'insecure-skip-tls-verify': true }),
+    editorConfig('untrusted', endpoint),
+  ]
+  const files = [source]
+  for (const [index, doc] of candidates.entries()) files.push(await write(join(home, 'b' + index), doc))
+  process.env.KUBEDECK_TRUSTED_CONFIGS = files.slice(0, -1).join(delimiter)
+  const [a, ...peers] = await discover(files, { explicitOnly: true })
+  assert.equal(peers.length, candidates.length)
+  for (const peer of peers) assert.equal(tryLocalAlias(a.id, [peer.id]), undefined, peer.context)
+  assert.deepEqual(kubectlArgs(a.id), ['--kubeconfig', source, '--context', 'original'])
+  assert.throws(() => kubectlArgs(peers.at(-1)!.id), /Credential plugin blocked/)
+})
+
 test('an existing SSH mapping wins and aliases cannot be chained or survive cleanup', async () => {
   await write(join(kube, 'a'), managed('original', 'https://legacy.invalid'))
   await write(join(kube, 'b'), managed('local', 'https://127.0.0.1:16443', { tlsName: 'kubernetes.invalid' }))

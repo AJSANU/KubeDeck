@@ -38,6 +38,7 @@ type Entry = {
 type Running = { child: ChildProcess; port: number; key: string; ready: boolean }
 
 let entries = new Map<string, Entry>()
+let explicitCatalog = false
 const tunnels = new Map<string, Running>()
 const pending = new Map<string, Promise<void>>()
 const localAliases = new Map<string, string>()
@@ -64,12 +65,15 @@ function index(items: unknown, key: string): Map<string, Obj> {
   return result
 }
 
-async function configFiles(extra: string[]) {
+async function configFiles(extra: string[], explicitOnly: boolean) {
   const candidates = new Set<string>()
   // No recursion into caches, backups, credentials directories or unrelated projects.
-  for (const path of [join(homedir(), '.kube'), ...paths(process.env.KUBECONFIG), ...extra.map(expand)]) {
+  const defaults = explicitOnly ? [] : [join(homedir(), '.kube'), ...paths(process.env.KUBECONFIG)]
+  for (const path of [...defaults, ...extra.map(expand)]) {
     try {
       if ((await stat(path)).isDirectory()) {
+        // Editor file picks must not turn into directory scans on a later refresh.
+        if (explicitOnly) continue
         for (const item of await readdir(path, { withFileTypes: true })) {
           if (!item.isFile() && !(item.isSymbolicLink() && item.name === 'config')) continue
           if (
@@ -204,6 +208,80 @@ function helperOption(args: string[], option: string) {
   return index < 0 ? args.find((v) => v.startsWith(option + '='))?.slice(option.length + 1) : args[index + 1]
 }
 
+// Only mutually trusted, explicitly selected contexts can share a verified local route.
+// The complete helper arguments include the identity, region and credential profile.
+// The peer supplies a loopback endpoint only. The original credentials and CA remain in force.
+function editorRouteKey(user: Obj, target: Obj, server: URL, args: string[]) {
+  const exec = object(user.exec)
+  const program = basename(text(exec.command))
+  const ca = text(target['certificate-authority-data']).trim()
+  if (
+    !program ||
+    !ca ||
+    Object.keys(user).some((key) => key !== 'exec') ||
+    server.protocol !== 'https:' ||
+    server.pathname !== '/' ||
+    server.search ||
+    server.hash ||
+    target['proxy-url'] ||
+    target['certificate-authority'] ||
+    target['insecure-skip-tls-verify']
+  )
+    return
+  for (const flag of ['--cluster-id', '--region']) {
+    const value = helperOption(args, flag)
+    if (
+      !value ||
+      !/^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,511}$/.test(value) ||
+      args.filter((arg) => arg === flag || arg.startsWith(flag + '=')).length !== 1
+    )
+      return
+  }
+  return hash(JSON.stringify([program, args, exec.env ?? [], ca]))
+}
+
+// Only the standalone builds recognize managed CLI installations and peer routes.
+function managedContext(file: string, label: string, args: string[], user: Obj, target: Obj, server: URL) {
+  const exec = object(user.exec)
+  const omk =
+    /(?:^|[-_. ])omk(?:$|[-_. ])/i.test(label) || args.some((arg) => /^ocid1\.clusternamespace\./i.test(arg))
+  const oke =
+    /(?:^|[-_. ])oke(?:$|[-_. ])/i.test(label) ||
+    args.some((arg) => /^ocid1\.cluster\./i.test(arg)) ||
+    args.slice(0, 3).join(' ') === 'ce cluster generate-token'
+  const safeOci = !!user.exec && !user['auth-provider'] && safeTokenHelper(exec, args, file, omk)
+  const provider: Cluster['provider'] = omk ? 'OMK' : oke ? 'OKE' : 'Kubernetes'
+  let aliasIdentity: string | undefined
+  // A filename, context name or shared local port cannot establish cluster identity.
+  // Keep a private fingerprint of the exact CLI identity and embedded trust anchor.
+  const clusterId = helperOption(args, '--cluster-id')
+  const cliRegion = helperOption(args, '--region')
+  const ca = text(target['certificate-authority-data'])
+  if (
+    safeOci &&
+    provider === 'OKE' &&
+    Object.keys(user).every((key) => key === 'exec') &&
+    clusterId &&
+    /^ocid1\.cluster\.[A-Za-z0-9.-]+$/.test(clusterId) &&
+    cliRegion &&
+    /^[a-z][a-z0-9-]{1,50}$/.test(cliRegion) &&
+    ca.trim() &&
+    server.protocol === 'https:' &&
+    server.pathname === '/' &&
+    !target['proxy-url'] &&
+    !target['certificate-authority'] &&
+    !target['insecure-skip-tls-verify']
+  ) {
+    aliasIdentity = hash(JSON.stringify([clusterId, cliRegion, ca]))
+  }
+  return {
+    provider,
+    aliasIdentity,
+    trustedHelper: safeOci,
+    auth: args.includes('security_token') ? 'Local session' : 'Local CLI',
+  }
+}
+
 function descriptor(
   file: string,
   digest: string,
@@ -211,6 +289,7 @@ function descriptor(
   ctx: Obj,
   target: Obj,
   user: Obj,
+  approvedDigest?: string,
 ): Entry | undefined {
   const server = new URL(text(target.server))
   const local = localHosts.has(server.hostname)
@@ -226,19 +305,15 @@ function descriptor(
   const exec = object(user.exec)
   const args = Array.isArray(exec.args) ? exec.args.map(text) : []
   const label = [source, context, text(ctx.cluster)].join(' ')
-  const omk =
-    /(?:^|[-_. ])omk(?:$|[-_. ])/i.test(label) || args.some((arg) => /^ocid1\.clusternamespace\./i.test(arg))
-  const oke =
-    /(?:^|[-_. ])oke(?:$|[-_. ])/i.test(label) ||
-    args.some((arg) => /^ocid1\.cluster\./i.test(arg)) ||
-    args.slice(0, 3).join(' ') === 'ce cluster generate-token'
+  // The editor has no implicit provider trust. Only explicitly reviewed plugins may run.
+  const managed =
+    process.env.KUBEDECK_EDITOR === 'true'
+      ? undefined
+      : managedContext(file, label, args, user, target, server)
   const external = !!user.exec || !!user['auth-provider']
-  const safeOci = !!user.exec && !user['auth-provider'] && safeTokenHelper(exec, args, file, omk)
-  const trusted = paths(process.env.KUBEDECK_TRUSTED_CONFIGS).includes(file)
-  const auth = safeOci
-    ? args.includes('security_token')
-      ? 'Local session'
-      : 'Local CLI'
+  const trusted = paths(process.env.KUBEDECK_TRUSTED_CONFIGS).includes(file) || approvedDigest === digest
+  const auth = managed?.trustedHelper
+    ? managed.auth
     : external
       ? 'Credential plugin'
       : user['client-certificate-data'] || user['client-certificate']
@@ -253,7 +328,7 @@ function descriptor(
     name: /^context-[a-z0-9]+$/i.test(context) && source !== 'config' ? source : context,
     context,
     source,
-    provider: omk ? 'OMK' : oke ? 'OKE' : 'Kubernetes',
+    provider: managed?.provider ?? 'Kubernetes',
     region: region(args, label),
     environment: environment(label),
     namespace: text(ctx.namespace) || 'default',
@@ -262,32 +337,19 @@ function descriptor(
     ...(local ? { localPort: Number(server.port || (server.protocol === 'https:' ? 443 : 80)) } : {}),
   }
   const entry: Entry = { cluster, file, digest, server, tlsServerName: text(target['tls-server-name']) }
-  // A filename, context name or shared local port cannot establish cluster identity.
-  // Keep a private fingerprint of the exact CLI identity and embedded trust anchor.
-  const clusterId = helperOption(args, '--cluster-id')
-  const cliRegion = helperOption(args, '--region')
-  const ca = text(target['certificate-authority-data'])
-  if (
-    safeOci &&
-    cluster.provider === 'OKE' &&
-    Object.keys(user).every((key) => key === 'exec') &&
-    clusterId &&
-    /^ocid1\.cluster\.[A-Za-z0-9.-]+$/.test(clusterId) &&
-    cliRegion &&
-    /^[a-z][a-z0-9-]{1,50}$/.test(cliRegion) &&
-    ca.trim() &&
-    server.protocol === 'https:' &&
-    server.pathname === '/' &&
-    !target['proxy-url'] &&
-    !target['certificate-authority'] &&
-    !target['insecure-skip-tls-verify']
-  ) {
-    entry.aliasIdentity = hash(JSON.stringify([clusterId, cliRegion, ca]))
-  }
-  if (external && !safeOci && !trusted)
+  if (managed?.aliasIdentity) entry.aliasIdentity = managed.aliasIdentity
+  if (process.env.KUBEDECK_EDITOR === 'true' && trusted && user.exec && !user['auth-provider'])
+    entry.aliasIdentity = editorRouteKey(user, target, server, args)
+  if (external && !managed?.trustedHelper && !trusted)
     entry.blocked =
-      'Credential plugin blocked. Review this kubeconfig locally before adding its absolute path to KUBEDECK_TRUSTED_CONFIGS.'
-  if (!trusted && target['insecure-skip-tls-verify'] === true)
+      process.env.KUBEDECK_EDITOR === 'true'
+        ? 'Credential plugin blocked. Review this file, then use Add Local Kubeconfig again to allow its helpers for this tab.'
+        : 'Credential plugin blocked. Review this kubeconfig locally before adding its absolute path to KUBEDECK_TRUSTED_CONFIGS.'
+  if (
+    process.env.KUBEDECK_EDITOR === 'true'
+      ? (target['insecure-skip-tls-verify'] ?? false) !== false
+      : !trusted && target['insecure-skip-tls-verify'] === true
+  )
     entry.blocked =
       'This context disables certificate verification. Configure a trusted certificate before connecting.'
   return entry
@@ -349,26 +411,87 @@ async function configureRoutes(found: Map<string, Entry>) {
   }
 }
 
-export async function discover(extraPaths: string[] = []): Promise<Cluster[]> {
+async function readConfig(file: string) {
+  const raw = await readFile(file, 'utf8')
+  const doc = parseDocument(raw, { logLevel: 'silent', uniqueKeys: true })
+  if (doc.errors.length || doc.warnings.length) return
+  const config = object(doc.toJS({ maxAliasCount: 32 }))
+  if (config.kind && config.kind !== 'Config') return
+  return {
+    targets: index(config.clusters, 'cluster'),
+    users: index(config.users, 'user'),
+    contexts: index(config.contexts, 'context'),
+    digest: hash(raw),
+  }
+}
+
+// Only the native file picker can initiate a review. Never expose helper arguments or
+// environment values to the picker. Discovery checks the digest again after the user responds.
+export async function helperReviews(selected: string[], approved: ReadonlyMap<string, string>) {
+  const reviews: { file: string; digest: string; commands: string[] }[] = []
+  const configured = new Set(paths(process.env.KUBEDECK_TRUSTED_CONFIGS))
+  for (const file of await configFiles(selected, true)) {
+    if (configured.has(file)) continue
+    try {
+      const parsed = await readConfig(file)
+      if (!parsed || approved.get(file) === parsed.digest) continue
+      const commands = new Set<string>()
+      for (const ctx of parsed.contexts.values()) {
+        const target = parsed.targets.get(text(ctx.cluster))
+        if (!target || (target['insecure-skip-tls-verify'] ?? false) !== false) continue
+        const user = parsed.users.get(text(ctx.user))
+        if (!user) continue
+        if (user.exec) commands.add(text(object(user.exec).command))
+        if (user['auth-provider']) {
+          const provider = object(user['auth-provider'])
+          commands.add(text(object(provider.config)['cmd-path']) || text(provider.name))
+        }
+      }
+      // Reject invisible control characters that could obscure a helper's identity in the picker.
+      if (
+        !commands.size ||
+        [file, ...commands].some((v) => !v.trim() || /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(v))
+      )
+        continue
+      reviews.push({ file, digest: parsed.digest, commands: [...commands] })
+    } catch {
+      // Unreadable files and ambiguous references cannot receive an approval.
+    }
+  }
+  return reviews
+}
+
+export async function discover(
+  extraPaths: string[] = [],
+  options: {
+    explicitOnly?: boolean
+    signal?: AbortSignal
+    approvedHelpers?: ReadonlyMap<string, string>
+  } = {},
+): Promise<Cluster[]> {
   localAliases.clear()
   const found = new Map<string, Entry>()
-  for (const file of await configFiles(extraPaths)) {
+  for (const file of await configFiles(extraPaths, !!options.explicitOnly)) {
     try {
-      const raw = await readFile(file, 'utf8')
-      const doc = parseDocument(raw, { logLevel: 'silent', uniqueKeys: true })
-      if (doc.errors.length || doc.warnings.length) continue
-      const config = object(doc.toJS({ maxAliasCount: 32 }))
-      if (config.kind && config.kind !== 'Config') continue
-      const targets = index(config.clusters, 'cluster')
-      const users = index(config.users, 'user')
-      const digest = hash(raw)
-      for (const [context, ctx] of index(config.contexts, 'context')) {
+      const parsed = await readConfig(file)
+      if (!parsed) continue
+      const { targets, users, contexts, digest } = parsed
+      const approval = options.explicitOnly ? options.approvedHelpers?.get(file) : undefined
+      for (const [context, ctx] of contexts) {
         const target = targets.get(text(ctx.cluster))
         if (!target) continue
         try {
-          const item = descriptor(file, digest, context, ctx, target, users.get(text(ctx.user)) || {})
+          const item = descriptor(
+            file,
+            digest,
+            context,
+            ctx,
+            target,
+            users.get(text(ctx.user)) || {},
+            approval,
+          )
           if (item) {
-            if (Array.isArray(config.contexts) && config.contexts.length > 1) item.cluster.multiContext = true
+            if (contexts.size > 1) item.cluster.multiContext = true
             found.set(item.cluster.id, item)
           }
         } catch {
@@ -380,12 +503,14 @@ export async function discover(extraPaths: string[] = []): Promise<Cluster[]> {
     }
   }
   await configureRoutes(found)
+  options.signal?.throwIfAborted()
   for (const [id, running] of tunnels) {
     const item = found.get(id)
     if (!item || routeKey(item) !== running.key) stop(id)
   }
   localAliases.clear()
   entries = found
+  explicitCatalog = !!options.explicitOnly
   return [...found.values()].map((item) => ({ ...item.cluster }))
 }
 
@@ -600,6 +725,8 @@ export async function prepare(id: string): Promise<void> {
 }
 
 export function cleanup() {
+  // A temporary editor catalog belongs only to its tab. Standalone cleanup just stops routes.
+  if (explicitCatalog) entries.clear()
   localAliases.clear()
   pending.clear()
   for (const id of tunnels.keys()) stop(id)

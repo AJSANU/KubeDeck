@@ -1,0 +1,46 @@
+{
+  "name": "kubedeck",
+  "displayName": "KubeDeck",
+  "description": "Explore Kubernetes clusters, inspect pods and logs, and troubleshoot workloads inside VS Code.",
+  "version": "0.1.1",
+  "publisher": "ajsanu",
+  "license": "Apache-2.0",
+  "repository": { "type": "git", "url": "https://github.com/AJSANU/KubeDeck.git" },
+  "engines": { "vscode": "^1.96.0" },
+  "categories": ["Visualization", "Other"],
+  "keywords": ["kubernetes", "k8s", "kubectl", "pods", "logs"],
+  "icon": "icon.png",
+  "main": "./extension.cjs",
+  "extensionKind": ["ui"],
+  "capabilities": {
+    "untrustedWorkspaces": { "supported": "limited", "description": "Only the offline sample is available in Restricted Mode." },
+    "virtualWorkspaces": { "supported": true }
+  },
+  "contributes": {
+    "commands": [
+      { "command": "kubedeck.open", "category": "KubeDeck", "title": "Open Dashboard", "icon": "$(dashboard)" },
+      { "command": "kubedeck.search", "category": "KubeDeck", "title": "Search", "icon": "$(search)" },
+      { "command": "kubedeck.console", "category": "KubeDeck", "title": "Open kubectl Console", "icon": "$(terminal)" },
+      { "command": "kubedeck.openSample", "category": "KubeDeck", "title": "Explore Sample Cluster", "icon": "$(beaker)" },
+      { "command": "kubedeck.addContext", "category": "KubeDeck", "title": "Add Local Kubeconfig", "icon": "$(add)", "enablement": "isWorkspaceTrusted" },
+      { "command": "kubedeck.refresh", "category": "KubeDeck", "title": "Refresh", "icon": "$(refresh)" },
+      { "command": "kubedeck.session", "category": "KubeDeck", "title": "Change Session Access", "icon": "$(shield)", "enablement": "isWorkspaceTrusted" }
+    ],
+    "viewsContainers": {
+      "activitybar": [{ "id": "kubedeck", "title": "KubeDeck", "icon": "activity.svg" }]
+    },
+    "views": {
+      "kubedeck": [{ "id": "kubedeck.explorer", "name": "Kubernetes", "type": "tree" }]
+    },
+    "menus": {
+      "view/title": [
+        { "command": "kubedeck.addContext", "when": "view == kubedeck.explorer", "group": "navigation@1" },
+        { "command": "kubedeck.refresh", "when": "view == kubedeck.explorer", "group": "navigation@2" }
+      ]
+    }
+  },
+  "devDependencies": {
+    "@types/vscode": "1.96.0",
+    "@vscode/vsce": "4.1.1"
+  }
+}

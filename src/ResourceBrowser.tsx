@@ -1,3 +1,4 @@
+import { confirmChange, saveTextFile } from './editorFiles'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import {
@@ -193,13 +194,17 @@ function Loading({ children = 'Loading…' }: { children?: ReactNode }) {
     </div>
   )
 }
-function download(name: string, text: string) {
-  const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }))
-  const a = document.createElement('a')
-  a.href = url
-  a.download = name
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
+function useDownload() {
+  const [saveError, setSaveError] = useState('')
+  async function download(name: string, text: string) {
+    setSaveError('')
+    try {
+      await saveTextFile(name, text)
+    } catch {
+      setSaveError('Could not save the file. Choose a writable location and try again.')
+    }
+  }
+  return { download, saveError }
 }
 function resourceUsage(o: Obj | undefined, unit: 'cpu' | 'memory'): number {
   if (!o) return -1
@@ -406,9 +411,18 @@ function columns(r: string, all: boolean, metrics: Map<string, Obj>) {
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
 const pageSize = 100
 export default function ResourceBrowser(props: Props) {
-  return <BrowserView key={[props.clusterId, props.resource, props.namespace].join(':')} {...props} />
+  // Preserve the status filter when narrowing a pod search, but discard rows and open dialogs.
+  const [state, setState] = useState('')
+  return (
+    <BrowserView
+      key={[props.clusterId, props.resource, props.namespace].join(':')}
+      {...props}
+      state={state}
+      setState={setState}
+    />
+  )
 }
-function BrowserView(props: Props) {
+function BrowserView(props: Props & { state: string; setState: (v: string) => void }) {
   const { resource, namespace, clusterId, refresh, focusName, title, notify } = props
   const r = resource.split('.')[0]
   const scope = namespaced(r) && !['*', 'All namespaces'].includes(namespace) ? namespace : ''
@@ -421,7 +435,7 @@ function BrowserView(props: Props) {
   const [busy, setBusy] = useState(true)
   const [error, setError] = useState('')
   const [filter, setFilter] = useState('')
-  const [state, setState] = useState('')
+  const { state, setState } = props
   const [expanded, setExpanded] = useState(false)
   const [selector, setSelector] = useState('')
   const [draft, setDraft] = useState('')
@@ -1042,6 +1056,7 @@ function YamlComparison({ original, draft }: { original: string; draft: string }
 
 type InspectorProps = Props & { shortcut: Choice; initial: Obj; reload: () => void; close: () => void }
 function Inspector(props: InspectorProps) {
+  const { download, saveError } = useDownload()
   const { initial, clusterId, resource, refresh, allowWrites, notify, close, reload, onNavigate } = props
   const r = resource.split('.')[0]
   const name = nameOf(initial)
@@ -1218,8 +1233,8 @@ function Inspector(props: InspectorProps) {
       active = false
     }
   }, [target, clusterId, refresh, version, initial, name, namespace])
-  const requestClose = () => {
-    if (!working && (!dirty || window.confirm('Discard your YAML changes?'))) close()
+  const requestClose = async () => {
+    if (!working && (!dirty || (await confirmChange('discard', notify)))) close()
   }
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null
@@ -1370,8 +1385,8 @@ function Inspector(props: InspectorProps) {
       setWorking(false)
     }
   }
-  const switchTab = (t: Tab) => {
-    if (working || action || t === tab || (dirty && !window.confirm('Discard your YAML changes?'))) return
+  const switchTab = async (t: Tab) => {
+    if (working || action || t === tab || (dirty && !(await confirmChange('discard', notify)))) return
     setEdit(undefined)
     setChecked('')
     setPreview('')
@@ -1711,6 +1726,7 @@ function Inspector(props: InspectorProps) {
             )}
             {tab === 'YAML' && (
               <div className="rb-pane rb-fill">
+                {saveError && <Notice>{saveError}</Notice>}
                 <div className="rb-inline">
                   <button onClick={() => copy(draft)}>
                     <Clipboard size={14} />
@@ -2216,6 +2232,7 @@ function TextPanel({
   revision,
   copy,
 }: TextProps & { action: string; copy: (text: string) => void }) {
+  const { download, saveError } = useDownload()
   const [text, setText] = useState<string>()
   const [error, setError] = useState('')
   useEffect(() => {
@@ -2246,6 +2263,7 @@ function TextPanel({
           Download
         </button>
       </div>
+      {saveError && <Notice>{saveError}</Notice>}
       <pre className="rb-output">{text || 'No output returned.'}</pre>
     </div>
   )
@@ -2296,6 +2314,7 @@ function PodLogs({
   selected,
   setSelected,
 }: TextProps & { containers: Obj[]; selected: string; setSelected: (v: string) => void }) {
+  const { download, saveError } = useDownload()
   const [since, setSince] = useState('1h')
   const [tail, setTail] = useState(500)
   const [previous, setPrevious] = useState(false)
@@ -2431,6 +2450,7 @@ function PodLogs({
         </small>
       </div>
       {error && <Notice retry={() => setRetry((v) => v + 1)}>{error}</Notice>}
+      {saveError && <Notice>{saveError}</Notice>}
       {raw === undefined ? (
         !error && <Loading>Loading logs…</Loading>
       ) : (

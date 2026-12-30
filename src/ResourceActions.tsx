@@ -1,4 +1,5 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react'
+import { inEditor } from './editor'
 import { configPicker } from './desktop'
 import { createPortal } from 'react-dom'
 import {
@@ -264,7 +265,9 @@ export default function ResourceActions({
                       'The sample is read-only.'
                     ) : (
                       <>
-                        {configPicker ? (
+                        {inEditor ? (
+                          'Use KubeDeck: Change Session Access in the Command Palette.'
+                        ) : configPicker ? (
                           'In the macOS menu bar, choose Session → Enable Writes… → Restart With Writes.'
                         ) : (
                           <>

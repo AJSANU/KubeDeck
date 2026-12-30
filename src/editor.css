@@ -1,0 +1,101 @@
+body[class*='vscode-'] {
+  padding: 0;
+  font-family: inherit;
+  font-size: 1rem;
+  line-height: inherit;
+}
+.editor-welcome {
+  width: 100%;
+  max-width: 925px;
+  margin: clamp(20px, 9vh, 115px) auto;
+  container-type: inline-size;
+}
+.ew-hero,
+.ew-sample {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  padding: clamp(20px, 4cqi, 40px);
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+.ew-hero {
+  background: linear-gradient(110deg, var(--panel) 32%, var(--tint));
+}
+.ew-hero > div {
+  flex: 1;
+}
+.ew-hero > svg {
+  width: 31%;
+  color: var(--accent);
+}
+.ew-hero h1 {
+  font-size: clamp(24px, 5cqi, 38px);
+  letter-spacing: -0.04em;
+  margin: 12px 0 6px;
+}
+.ew-label {
+  color: var(--accent);
+  font-weight: 700;
+  font-size: 0.89rem;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+.editor-welcome p {
+  color: var(--muted);
+  line-height: 1.65;
+  font-size: 1.03rem;
+  margin: 0;
+  max-width: 49ch;
+}
+.ew-hero button {
+  margin-top: 22px;
+}
+.ew-sample {
+  margin: 15px 0;
+  gap: 18px;
+}
+.ew-sample > svg {
+  color: var(--accent);
+  flex: none;
+}
+.ew-sample h2 {
+  font-size: 1.22rem;
+  margin: 0 0 5px;
+}
+.ew-sample button {
+  margin-left: auto;
+  flex: none;
+}
+.editor-welcome .kd-btn {
+  padding: 10px 16px;
+  font-size: 1rem;
+}
+.ew-note {
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.95rem;
+  padding: 5px 2px;
+}
+.ew-note svg {
+  flex: none;
+}
+@container (max-width: 630px) {
+  .ew-hero > svg {
+    display: none;
+  }
+  .ew-sample {
+    flex-wrap: wrap;
+  }
+  .ew-sample > div {
+    flex: 1;
+  }
+  .ew-sample button {
+    margin-left: 0;
+    width: 100%;
+    justify-content: center;
+  }
+}

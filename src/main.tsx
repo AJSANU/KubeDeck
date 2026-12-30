@@ -53,6 +53,7 @@ import Reference from './Reference'
 import NamespacePicker from './NamespacePicker'
 import './style.css'
 import { Appearance, Switch, useAppearance } from './Appearance'
+import { inEditor, reportEditorState } from './editor'
 import { configPicker } from './desktop'
 const Resources = lazy(() => import('./ResourceBrowser'))
 const Tools = lazy(() => import('./Tools'))
@@ -248,7 +249,7 @@ function App() {
   const [tabs, setTabs] = useState<string[]>(['overview'])
   const cluster = active?.id === 'demo' ? demo : cat.clusters.find((c) => c.id === active?.id)
   const lastNamespace = useRef(new Map<string, string>())
-  const managedNamespace = cluster?.provider === 'OMK' && cluster.namespace !== 'default'
+  const managedNamespace = !inEditor && cluster?.provider === 'OMK' && cluster.namespace !== 'default'
   const allowed = !!cluster && cluster.id !== 'demo' && cat.allowWrites
   const notify = useCallback((s: string, e = false) => {
     setToast({ s, e })
@@ -256,6 +257,10 @@ function App() {
     noticeTimer.current = window.setTimeout(() => setToast(undefined), 4200)
   }, [])
   function show(m: Modal) {
+    if (inEditor && m === 'add') {
+      void pickInEditor()
+      return
+    }
     if (m === 'settings') setWorkspacePrefs(false)
     setQuery('')
     setProblem('')
@@ -452,9 +457,13 @@ function App() {
         ? cluster.environment
           ? human(cluster.environment) +
             ' · ' +
-            (cluster.provider === 'OMK' ? 'Managed' : cluster.connection === 'direct' ? 'Direct' : 'Tunnel')
+            (!inEditor && cluster.provider === 'OMK'
+              ? 'Managed'
+              : cluster.connection === 'direct'
+                ? 'Direct'
+                : 'Tunnel')
           : getName(cluster)
-        : cat.scope || 'Biometrics'
+        : cat.scope || (inEditor ? 'Kubernetes' : 'Biometrics')
   const common = {
     clusterId: cluster?.id || '',
     namespace: scope,
@@ -486,6 +495,68 @@ function App() {
       save('collapsed', !collapsed)
     }
   }
+  async function pickInEditor() {
+    try {
+      const next = await call('', 'pickConfigs')
+      if (!next) return
+      resetSnapshots()
+      setCat(next)
+      nav('fleet')
+      notify(
+        next.added ? 'Local contexts added for this tab.' : 'No new contexts found. Check your selection.',
+        !next.added,
+      )
+    } catch (error) {
+      notify(errorText(error), true)
+    }
+  }
+  useEffect(() => {
+    if (!inEditor || busy) return
+    const receive = ({ data }: MessageEvent) => {
+      if (data?.type !== 'command') return
+      switch (data.command) {
+        case 'search':
+          show('search')
+          break
+        case 'console':
+          setPanel(true, true)
+          break
+        case 'sample':
+          choose(demo)
+          break
+        case 'pick':
+          void pickInEditor()
+          break
+        case 'access':
+          void load()
+          break
+        case 'context': {
+          const c = cat.clusters.find((c) => c.id === data.id)
+          if (c) void open(c)
+          break
+        }
+        case 'refresh':
+          resetSnapshots()
+          if (page === 'fleet') void load(true)
+          else {
+            setTick((x) => x + 1)
+            setDiscoveryVersion((x) => x + 1)
+          }
+          break
+        case 'navigate':
+          if (Object.hasOwn(pages, data.page)) nav(data.page)
+          break
+      }
+    }
+    window.addEventListener('message', receive)
+    return () => window.removeEventListener('message', receive)
+  })
+  useEffect(() => {
+    if (!busy) reportEditorState('ready')
+  }, [busy])
+  useEffect(() => {
+    reportEditorState('active', cluster?.id)
+  }, [cluster?.id])
   const add = async () => {
     setAddBusy(true)
     setProblem('')
@@ -517,7 +588,12 @@ function App() {
       {mobile && <div className="mobile-shade" onClick={() => setMobile(false)} />}
       <aside className="sidebar">
         <div className="brand">
-          <img src="/logo.svg" width="30" height="30" alt="" />
+          <img
+            src={inEditor ? document.querySelector<HTMLLinkElement>('link[rel=icon]')?.href : '/logo.svg'}
+            width="30"
+            height="30"
+            alt=""
+          />
           <b>KubeDeck</b>
           <button title="Collapse sidebar" onClick={toggleSide}>
             <PanelLeft size={17} />
@@ -622,7 +698,7 @@ function App() {
             <PanelLeft size={18} />
           </button>
           <div className="crumb">
-            <span>{cat.scope || 'Biometrics'}</span>
+            <span>{cat.scope || (inEditor ? 'Kubernetes' : 'Biometrics')}</span>
             <ChevronRight size={14} />
             <b>
               {activePage
@@ -636,7 +712,7 @@ function App() {
             <button className="quick" aria-label="Search KubeDeck" onClick={() => show('search')}>
               <Search size={15} />
               <span>Search KubeDeck</span>
-              <kbd>⌘ K</kbd>
+              {!inEditor && <kbd>⌘ K</kbd>}
             </button>
             <button title="New resource" aria-label="Create resource" onClick={() => nav('create')}>
               <Plus />
@@ -768,7 +844,7 @@ function App() {
                     </div>
                   )}
                 </div>
-                <Boundary key={[page, cluster?.id, scope].join('/')}>
+                <Boundary key={[page, cluster?.id, inEditor && page === 'pods' ? '' : scope].join('/')}>
                   <Suspense
                     fallback={
                       <div className="empty">
@@ -1036,20 +1112,28 @@ function App() {
                           <ShieldCheck size={16} /> {cat.allowWrites ? 'Writes enabled' : 'Read-only mode'}
                         </h3>
                         <p>
-                          {cat.allowWrites
-                            ? configPicker
-                              ? 'Changes are enabled for all connected contexts, subject to your permissions. Choose Session → Return to Read-Only Mode… in the macOS menu bar to switch back.'
-                              : 'Changes require an exact name confirmation. Restart with ./kubedeck connect to return to read-only mode.'
-                            : configPicker
-                              ? 'In the macOS menu bar at the top of the screen, choose Session → Enable Writes… → Restart With Writes. This applies to all connected contexts for this session. Save edits first. Restarting closes managed port forwards and clears temporary context paths.'
-                              : 'To allow changes, restart with ./kubedeck connect --write.'}
+                          {inEditor
+                            ? 'Run KubeDeck: Change Session Access from the Command Palette. Access resets when this tab closes. The sample is always read-only.'
+                            : cat.allowWrites
+                              ? configPicker
+                                ? 'Changes are enabled for all connected contexts, subject to your permissions. Choose Session → Return to Read-Only Mode… in the macOS menu bar to switch back.'
+                                : 'Changes require an exact name confirmation. Restart with ./kubedeck connect to return to read-only mode.'
+                              : configPicker
+                                ? 'In the macOS menu bar at the top of the screen, choose Session → Enable Writes… → Restart With Writes. This applies to all connected contexts for this session. Save edits first. Restarting closes managed port forwards and clears temporary context paths.'
+                                : 'To allow changes, restart with ./kubedeck connect --write.'}
                         </p>
                       </section>
                       <section>
                         <h3>Keyboard shortcuts</h3>
                         <p>
-                          <kbd>⌘ K</kbd> opens search. <kbd>⌘ J</kbd> opens the read-only console. Use Ctrl on
-                          other keyboards.
+                          {inEditor ? (
+                            'Open the Command Palette and choose KubeDeck: Search or KubeDeck: Open kubectl Console.'
+                          ) : (
+                            <>
+                              <kbd>⌘ K</kbd> opens search. <kbd>⌘ J</kbd> opens the read-only console. Use
+                              Ctrl on other keyboards.
+                            </>
+                          )}
                         </p>
                       </section>
                       <section>

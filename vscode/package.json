@@ -3,7 +3,7 @@
   "displayName": "KubeDeck",
   "description": "Explore Kubernetes clusters, inspect pods and logs, and troubleshoot workloads inside VS Code.",
   "version": "0.1.1",
-  "publisher": "ajsanu",
+  "publisher": "kubedeck",
   "license": "Apache-2.0",
   "repository": { "type": "git", "url": "https://github.com/AJSANU/KubeDeck.git" },
   "engines": { "vscode": "^1.96.0" },

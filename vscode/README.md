@@ -4,7 +4,7 @@ Inspect Kubernetes workloads, follow logs and troubleshoot scheduling problems f
 
 ## Get started
 
-1. Open **Extensions**, select **… → Install from VSIX…** and choose the KubeDeck package.
+1. Open **Extensions** in VS Code, search for `@id:kubedeck.kubedeck` and select **Install**. For a local VSIX, use **… → Install from VSIX…** instead.
 2. Open the KubeDeck icon in the Activity Bar or use the Command Palette with **KubeDeck: Explore Sample Cluster**. The sample needs no credentials or external tools.
 3. To use a real cluster, install `kubectl` locally and reopen VS Code so it can find the executable. Install Helm for chart operations.
 4. In a trusted window, run **KubeDeck: Add Local Kubeconfig**. Select one or more files. If a file can run a credential helper, review the file and the executable before checking it in the approval list. Press **Esc** to keep helpers blocked. To review a skipped file again, add it again.

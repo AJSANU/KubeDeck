@@ -4,17 +4,16 @@
 
 A local Kubernetes workspace for macOS, the browser and VS Code. Inspect workloads, follow logs, compare deployments and trace service traffic across clusters.
 
-[![Download the latest KubeDeck DMG for macOS](docs/download-macos.svg)](https://github.com/AJSANU/KubeDeck/releases/latest/download/KubeDeck-macOS-arm64.dmg)
-[![Install KubeDeck in VS Code from a local VSIX](docs/install-vscode.svg)](#install-in-vs-code)
+[![Download the latest KubeDeck DMG for macOS](docs/download-macos.svg)](https://github.com/AJSANU/KubeDeck/releases/latest/download/KubeDeck-macOS-arm64.dmg) [![Install KubeDeck from the VS Code Marketplace](docs/install-vscode.svg)](https://marketplace.visualstudio.com/items?itemName=kubedeck.kubedeck)
 
 **Apple silicon · macOS 14 or later** · [Installation](#install-the-desktop-app) · [SHA-256 checksum](https://github.com/AJSANU/KubeDeck/releases/latest/download/KubeDeck-macOS-arm64.dmg.sha256) · [Release notes](https://github.com/AJSANU/KubeDeck/releases/latest) · [Contribute](#contributing)
 
 ## Install in VS Code
 
-KubeDeck opens as a dashboard in **VS Code Desktop 1.96 or later**. You can use it independently of the Mac app. This preview installs from a local VSIX and has no Marketplace listing.
+KubeDeck runs in **VS Code Desktop 1.96 or later**. You can use it independently of the Mac app.
 
-1. Open the Extensions view with **⇧⌘X** on Mac or **Ctrl+Shift+X** on Windows and Linux.
-2. Choose **… → Install from VSIX…** and select `KubeDeck-0.1.1.vsix`. If you need a package, follow [Build the VSIX](#build-the-vsix).
+1. Open [KubeDeck on the VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=kubedeck.kubedeck) and click **Install**. If your browser asks to open VS Code, allow it.
+2. In VS Code, select **Install** on the extension page. You can also find it by searching for `@id:kubedeck.kubedeck` in the Extensions view.
 3. Select **KubeDeck** in the Activity Bar, or open the Command Palette and run **KubeDeck: Explore Sample Cluster**. The offline sample needs no credentials. Try **Workloads → Pods → CrashLoopBackOff**, then open **Logs** and select **Previous**.
 4. For live data, install `kubectl` and any required authentication helper locally. In a trusted window, run **KubeDeck: Add Local Kubeconfig**, select one or more trusted files and review any credential helpers. Check only the files you trust for this tab. Choose **Connect** beside one context or **Connect all** to check the selection and retry matching local tunnels. Install Helm for chart operations.
 
@@ -29,6 +28,14 @@ The extension reads selected configs locally and leaves your terminal's current 
 
 </details>
 
+### Install from the command line
+
+If the VS Code CLI is on your path, you can install directly from the Marketplace.
+
+```sh
+code --install-extension kubedeck.kubedeck
+```
+
 ### Build the VSIX
 
 Use Node.js 22.12 or later and npm. Run these commands from the root of a Git checkout containing the extension.
@@ -39,7 +46,7 @@ npm ci --prefix vscode --ignore-scripts
 npm run package:vscode
 ```
 
-The package is written to `release/KubeDeck-0.1.1.vsix`. Use **Install from VSIX…** above or run the following command if the VS Code CLI is on your path.
+The package is written to `release/KubeDeck-0.1.1.vsix`. In VS Code, choose **Extensions → … → Install from VSIX…** and select the file, or run the following command.
 
 ```sh
 code --install-extension release/KubeDeck-0.1.1.vsix --do-not-sync
